@@ -6137,6 +6137,67 @@ delivers** for what that looked like, and why 2.4 rather than 3.0.
 holds both an N–N (163) and an N≡N (941) — the weakest and the strongest bonds
 in the sim, made by the same two atoms.
 
+## The bars' numbers: fields is the bonds, motion is placed by the graph
+
+**Fields prints `fieldsKJ()`, exactly.** It used to print that less the bar
+axis's floor — 607 low on hydrogen, 2,721 high on methane, 1,603 high on
+hydrazine — so the one number that comes from the bonds did not say what the
+bonds say.
+
+**Motion's starting point is a choice; its changes are not.** It starts where the
+graph puts it — the same ratio to the fields number as the KE line's start is to
+the fields line's (`graphStartShares`, the drawing's own arithmetic at p = 0,
+offsets included) — and from there moves by exactly what fields gives up or
+takes (`barMotionKJ`). So the title total is constant within a run; measured,
+drift **0** at every moment of every audited run. Deterministic and nominal like
+the line: no reroll on RESET, and it moves to its new place on the button press.
+
+**Floored at the hump where the reaction can run.** Started below the climb to
+every-atom-free, motion hits zero part way up and stops paying for bonds, which
+breaks the total. Hydrazine's drawn curve is magnified 2.3x and peaks under
+all-free, so its start ratio gave 2,544 at MED against a real climb of 4,354.
+The floor is the whole climb plus the share the graph leaves motion at its peak.
+
+**Both bars share one scale** (`barAxisTopKJ`, anchored at spawn over all three
+temperatures), so the taller bar is the bigger number.
+
+`runBarAudit()` in the console: before / mid (most fields) / after for every
+reaction at its start temperature and at HIGH, bar shares beside line shares.
+
+| | before F/M bar · line | mid | after |
+|---|---|---|---|
+| hydrogen HIGH | .49/.63 · .39/.49 | .91/.22 · .84/.04 | .35/.78 · .12/.75 |
+| methane HIGH | .38/.57 · .40/.59 | .85/.10 · .93/.06 | .21/.74 · .19/.81 |
+| hydrazine MED | .39/.56 · .56/.38 | .83/.12 · .88/.06 | .34/.61 · .25/.69 |
+| hydrazine HIGH | .39/.72 · .56/.53 | .83/.27 · .88/.22 | .34/.76 · .25/.85 |
+
+**Where they still disagree, and why:** hydrazine's start has the two bars the
+other way round from the lines (the floor); hydrogen's motion bar at the hump is
+.22 against a line at .04 (its start ratio sits above the floor); and every
+after-fields bar is higher than its line, because the line's drop is a declared
+drawn exaggeration (`fieldsDrop`) and the bar is the true number.
+
+## The scrub bar records to the last product
+
+Released at `STORY_ENOUGH` (75% of product bonds) as before, so the bar is not
+held hostage by a straggler — but recording no longer stops there. It carries
+on, the bar growing as it goes, until the LAST product forms plus `STORY_PAD`,
+capped at `STORY_TAIL_MAX` (90 s) past the release. Measured headless, every
+run's final frame is p = 1.00: hydrogen HIGH released at 9.1 s, finished 41.2 s;
+methane HIGH 12.0 / 33.4; hydrazine MED 18.0 / 27.2; hydrazine HIGH 19.2 / 59.4.
+
+## The readout column is just the toggle
+
+REPLAY AGAIN and the percentages are gone; LOCK and ALL in VISUALS do what the
+button did. The graph toggle sits alone, centred under the bar chart.
+
+**The bars do not move when the line graph opens.** The bar panel stops at the
+top of the toggle's row (`#energyBarButtons`), not the top of the energy bar, so
+it is the same box with the graph shown or hidden — measured 186-819 px in both
+— and the graph grows in beside it. A ResizeObserver on the toolbar re-syncs the
+panel when the toolbar settles 2 px after load; before, the bars jumped 2 px on
+the first toggle press.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

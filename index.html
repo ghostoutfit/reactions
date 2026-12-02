@@ -700,44 +700,6 @@
     width: 12px; height: 12px; border: none; border-radius: 50%;
     background: #6fb4ff; cursor: pointer;
   }
-  #energyPercents {
-    display: none;
-    flex: 1;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    /* THE CAP IS WHAT GIVES THE GRAPH ITS WIDTH. #energyReadout is a column —
-       the percentages above, the toggle below — so the column is as wide as
-       its widest child, and that was the one-line caption under the numbers:
-       534 px of sentence, every pixel of it taken off the graph in the flex
-       row beside it. Capped, the caption wraps to two lines and the graph gets
-       the difference. (The toggle was never the culprit: at flex: 1 it was
-       being squeezed to 56 px inside that column.) */
-    max-width: 100%;
-    padding: 8px 6px;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 1;
-  }
-  #energyPercents.visible { display: flex; }
-  #energyPctNums {
-    display: flex;
-    gap: 10px;
-  }
-  /* Same fixed width as the graph toggle beside it, and the same two lines, so
-     the pair is one block that cannot resize whichever state either is in. */
-  #replayBtn {
-    flex: 0 0 auto;
-    width: 96px;
-    font-size: 12px;
-    letter-spacing: 0.5px;
-    padding: 6px 4px;
-    display: none;
-  }
-  #replayBtn.visible { display: block; }
-  #replayBtn:disabled { opacity: 0.35; cursor: default; }
-  #replayBtn.looping { box-shadow: 0 0 0 1px rgba(255,216,77,0.8), 0 0 10px rgba(255,216,77,0.5); }
   #energyGraphToggle {
     border: 1px solid var(--accent2);
     border-radius: 8px;
@@ -1156,14 +1118,7 @@
       </div>
     </div>
     <div id="energyReadout">
-      <div id="energyPercents">
-        <div id="energyPctNums">
-          <span id="energyPctMotion" style="color:#ff2060;text-shadow:0 0 8px rgba(255,20,80,0.7);">100%</span>
-          <span id="energyPctFields" style="color:#c46cff;text-shadow:0 0 8px rgba(196,108,255,0.7);margin-left:10px;">0%</span>
-        </div>
-      </div>
       <div id="energyBarButtons">
-        <button id="replayBtn" class="btn">REPLAY<br>AGAIN</button>
         <button id="energyGraphToggle" class="btn">HIDE LINE<br>GRAPH</button>
         <!-- The invisible logo placeholder was removed with this column. At
              opacity 0 it was ~103px of nothing, and in a 224px column it
@@ -3121,7 +3076,8 @@ const REACTIONS = {
     fieldsDrop: -0.23,          // DRAWN exaggeration — see fieldsDrawOffset
     curveGain: 2.3,
     keHeatShow: 0.5,
-    motionStartAt: { med: 0.05, high: 0 },   // LOW takes the default
+    motionStartAt: { med: 0.20, high: 0 },   // LOW takes the default
+    fieldsStart: 0.06,          // the fields line's placement; others take graphFieldsStart
     products: ['HHHN', 'NN'],
     steps: ['HN', 'HHN', 'HHHN', 'NN'],
     // CATALYSED, and under a FIFTH of what the other two need. Against the 3.0
@@ -6915,7 +6871,6 @@ function drawElectronsAsDots(b, dc = ctx, gx = 0, gy = 0) {
 let worldRAF   = null;
 let lastFrame  = 0;
 let lastDrawn  = 0;
-let pctTick  = 0;
 
 function timeScale() {
   return parseFloat(document.getElementById('playbackSpeed').value);
@@ -6991,7 +6946,6 @@ function worldLoop(now) {
     const steps = Math.max(1, Math.ceil(dt / 0.004));
     for (let k = 0; k < steps; k++) stepWorld(dt / steps);
     sampleEnergy();
-    if (++pctTick % Math.round(TIER_FPS[_quality] / 4) === 0) updateEnergyPct();   // ~4 Hz either way
   }
   // Electrons run whether or not the sim does. Pause stops the molecules moving
   // and spinning; it does not stop an atom being an atom, and a frozen electron
@@ -7093,6 +7047,7 @@ function resetEnergyTrace() {
   anchorEnergyTotal();         // the run's constant total
   anchorBarScale();            // and the axis, which the temperature must not move
   anchorCurve();               // ...and the curve the whole run will walk along
+  anchorBarAxis();             // ...and the bars' shared scale, which reads the curve
   sampleEnergy();              // the reactants, at x = 0
 }
 
@@ -7284,7 +7239,13 @@ function reactionFieldsDrop() {
 function fieldsDropOffset(p) {
   return reactionFieldsDrop() * Math.max(0, (p - 0.5) * 2);
 }
-function fieldsDrawOffset(p) { return graphFieldsStart + fieldsDropOffset(p); }
+// THE START IS PER REACTION TOO, like the drop and the motion placement:
+// `graphFieldsStart` is the default for a reaction that names none.
+function reactionFieldsStart() {
+  const f = currentReaction().fieldsStart;
+  return f == null ? graphFieldsStart : f;
+}
+function fieldsDrawOffset(p) { return reactionFieldsStart() + fieldsDropOffset(p); }
 const SMOOTH_MAX_PASSES = 20;
 const SMOOTH_W = 0.5;
 
@@ -8388,11 +8349,16 @@ const STORY_HZ  = 30;     // samples a second
 // means waiting out the dullest part of the run to be allowed to replay the
 // interesting part.
 //
-// So the bar is released once this share of the product bonds has formed. The
-// cost is real and is accepted: recording stops there, so the tail is not in
-// the recording and cannot be scrubbed to. What the bar holds is the reaction
-// from the gate lifting to the point it was plainly going to finish.
-const STORY_ENOUGH = 0.75;   // share of the product bonds that counts as done
+// So the bar is released once this share of the product bonds has formed.
+//
+// RELEASED IS NOT FINISHED. Recording used to stop at the release, so a run
+// left going until every product had formed could not be scrubbed to the end
+// it had plainly reached. It now carries on past the release — the bar
+// growing as it goes — until the LAST product forms, plus the same STORY_PAD
+// tail. A straggler that never finds its partner is capped at STORY_TAIL_MAX
+// past the release, so a world left running does not record forever.
+const STORY_ENOUGH = 0.75;   // share of the product bonds that releases the bar
+const STORY_TAIL_MAX = 90;   // seconds recorded past the release, at most
 
 // THE LEAD IS RECORDED BEFORE THE PRESS, which is the only place it can come
 // from. It used to be the dead air between lifting the gate and the first bond
@@ -8409,8 +8375,8 @@ const STORY_LEAD = 3.5;      // seconds kept before the first break
 
 const story = {
   frames: [], t: 0, acc: 0,
-  recording: false, done: false,
-  firstBreak: null, complete: null,
+  recording: false, done: false, released: false,
+  firstBreak: null, complete: null, finished: null,
   scrub: false, playing: false, idx: 0,
 };
 
@@ -8433,8 +8399,8 @@ function storyFrameNow() {
 function storyReset() {
   story.frames.length = 0;
   story.t = 0; story.acc = 0;
-  story.recording = false; story.done = false;
-  story.firstBreak = null; story.complete = null;
+  story.recording = false; story.done = false; story.released = false;
+  story.firstBreak = null; story.complete = null; story.finished = null;
   story.scrub = false; story.playing = false; story.idx = 0;
   replayShown = null; replayShownP = null;
   if (typeof syncScrub === 'function') syncScrub();
@@ -8463,6 +8429,7 @@ function recordStory(dt) {
   story.t += dt;
   story.acc += dt;
   const step = 1 / STORY_HZ;
+  const had = story.frames.length;
   while (story.acc >= step) { story.acc -= step; story.frames.push(storyFrameNow()); }
 
   if (story.firstBreak === null && breakCount > 0) story.firstBreak = story.t;
@@ -8476,13 +8443,21 @@ function recordStory(dt) {
 
   // `reactionProgress` is two halves with ALL ATOMS FREE pinned at 0.5, so the
   // share of the PRODUCTS made is the right half of it — not the whole.
-  if (story.complete === null &&
-      reactionProgress() >= 0.5 + 0.5 * STORY_ENOUGH) story.complete = story.t;
-  if (story.complete !== null && story.t > story.complete + STORY_PAD) {
-    story.recording = false;
-    story.done = true;
+  const p = reactionProgress();
+  if (story.complete === null && p >= 0.5 + 0.5 * STORY_ENOUGH) story.complete = story.t;
+  if (story.finished === null && p >= 1 - 1e-9) story.finished = story.t;
+  if (!story.released && story.complete !== null && story.t > story.complete + STORY_PAD) {
+    story.released = true;
     syncScrub();
   }
+  if (story.released &&
+      ((story.finished !== null && story.t > story.finished + STORY_PAD) ||
+       story.t > story.complete + STORY_PAD + STORY_TAIL_MAX)) {
+    story.recording = false;
+    story.done = true;
+  }
+  // Past the release the bar is live, so it grows with every frame recorded.
+  if (story.released && story.frames.length !== had) syncScrub();
 }
 
 // Draw one recorded frame. The same swap the replay uses, so the bar chart and
@@ -8780,6 +8755,101 @@ function drawGraphFrame(title) {
            gridCol, axisCol, textCol, dimCol, motionCol, fieldsCol, motionGlow };
 }
 
+// THE GRAPH'S VERTICAL SCALE, for the graph and for anything that has to agree
+// with it — the bar chart reads the same number. FIXED AT SPAWN, from
+// `curveTotalHiKJ`; see drawEnergyGraph for why it is shared by both lines.
+function graphAxisTopKJ() {
+  const motionAtHigh = Math.max(1, curveTotalHiKJ - curveReactKJ);
+  // 1.35 of headroom: `totalKJ` creeps above its spawn anchor as the ramp
+  // delivers, and at 1.2 hydrazine's HIGH line reached 99.3% of the panel and
+  // was one nudge from sitting flat on the ceiling.
+  return Math.max(1, Math.max(motionAtHigh, curveFreeKJ) * 1.35);
+}
+
+// WHAT THE MOTION STUB IS DRAWN AT while the gate holds — see drawEnergyGraph,
+// "what the motion line is drawn at". Out here so the bars can read it too.
+const HELD_TOP = 0.55;        // the hottest held temperature, as a share of the bar
+function heldMotionKJ() {
+  if (!belowStartTemp()) return curveMotionKJ(0);
+  const needKJ = drawnBarrierKJ() * reactionCurveGain();
+  const rank = TEMP_RANK[reactionStartsAt()] || 3;
+  const held = Math.max(1, rank - 1);                // the step below the gate
+  const here = TEMP_LEVELS[tempLevel] || TEMP_LOW;
+  const rel  = Math.min(1, (here / held) * (here / held));   // energy goes as T²
+  return needKJ * HELD_TOP * rel;
+}
+
+// WHERE THE TWO LINES START, as shares of the graph's band — the same
+// arithmetic drawEnergyGraph does at p = 0, offsets and all. The bars take the
+// motion number's starting point from this; see barMotionKJ.
+function graphStartShares() {
+  const top = graphAxisTopKJ();
+  const f = fieldsDrawnKJ(0) / top + fieldsDrawOffset(0);
+  const cold = graphAlwaysFull ? false : !reactionCanStart();
+  let m;
+  if (cold) m = heldMotionKJ() / top;
+  else m = (belowStartTemp() ? heldMotionKJ() : motionDrawnKJ(0)) / top
+         + reactionMotionStart() - fieldsDropOffset(0);
+  return { f, m };
+}
+
+// ─── THE BARS' NUMBERS ───────────────────────────────────────────────────────
+//
+// FIELDS IS THE BONDS, EXACTLY: `fieldsKJ()`, printed as it is. It used to be
+// printed less the bar axis's floor, which put it 607 low on hydrogen and 2,721
+// high on methane — a number that came from the bonds and then did not say so.
+//
+// MOTION'S STARTING POINT IS A CHOICE; ITS CHANGES ARE NOT. Nobody can check
+// how much motion a world "has" — the number is on no scale a student knows —
+// so it is set where the picture puts it: the motion number starts at the same
+// ratio to the fields number as the KE line's start is to the fields line's on
+// the graph. From there it moves by exactly what fields gives up or takes,
+// kJ for kJ, which is the one thing about it that is not arbitrary: the two
+// always add to the same total.
+//
+// The start reads the reactants' NOMINAL fields (`curveReactKJ`, fixed at
+// spawn) and the drawn line, so like the line it does not reroll on RESET, and
+// it moves to its new place the moment a temperature is pressed.
+//
+// BUT NEVER LESS THAN THE HUMP COSTS, wherever the reaction can run. Motion
+// pays for every bond that breaks, so if the bar starts below the climb to
+// every-atom-free it hits zero part way up and stops paying — the total stops
+// being a total. The drawn curve cannot be trusted for this: hydrazine's is
+// magnified 2.3x and peaks well under all-free, and measured, its start ratio
+// gives 2,544 at MED against a real climb of 4,354. So the floor is the whole
+// climb plus whatever share the graph leaves motion at its own peak, so the
+// bar at the top of the hump stands where the line does.
+function barMotionStartKJ() {
+  const s = graphStartShares();
+  const fromStart = curveReactKJ * Math.max(0, s.m) / Math.max(1e-6, s.f);
+  if (belowStartTemp()) return fromStart;      // the gate holds: no hump to pay for
+  const top = graphAxisTopKJ();
+  const fPeak = fieldsDrawnKJ(0.5) / top + fieldsDrawOffset(0.5);
+  const mPeak = motionDrawnKJ(0.5) / top + reactionMotionStart() - fieldsDropOffset(0.5);
+  const atPeak = curveFreeKJ * Math.max(0, mPeak) / Math.max(1e-6, fPeak);
+  return Math.max(fromStart, (curveFreeKJ - curveReactKJ) + atPeak);
+}
+function barMotionKJ() {
+  return Math.max(0, barMotionStartKJ() + curveReactKJ - fieldsKJ());
+}
+
+// ONE SCALE FOR BOTH BARS, so the taller bar is the bigger number. Fixed at
+// spawn and tall enough for anything the run can show at any temperature:
+// fields at its peak (every atom free), or motion at its most (the hottest
+// setting, with the products made).
+let barAxisTopKJ = 1;
+function anchorBarAxis() {
+  const save = { L: tempLevel, T: tempTarget, C: tempCurrent };
+  let most = curveFreeKJ;
+  for (const level of Object.keys(TEMP_LEVELS)) {
+    tempLevel = level; tempTarget = tempCurrent = TEMP_LEVELS[level];
+    most = Math.max(most,
+      barMotionStartKJ() + curveReactKJ - Math.min(curveReactKJ, curveProductKJ));
+  }
+  tempLevel = save.L; tempTarget = save.T; tempCurrent = save.C;
+  barAxisTopKJ = Math.max(1, most * 1.1);
+}
+
 function drawEnergyGraph() {
   // FOLLOW ONE ATOM TAKES THE PANEL. The two graphs answer the same question at
   // two scales and there is one panel to answer it in, so the atom's reading
@@ -8830,11 +8900,7 @@ function drawEnergyGraph() {
   // times the whole fields range, so sharing a scale with it leaves the fields
   // curve smaller than it was on an axis of its own. Symmetry is what the panel
   // is FOR; a big hump that cannot be compared with its own dip is decoration.
-  const motionAtHigh = Math.max(1, curveTotalHiKJ - curveReactKJ);
-  // 1.35 of headroom: `totalKJ` creeps above its spawn anchor as the ramp
-  // delivers, and at 1.2 hydrazine's HIGH line reached 99.3% of the panel and
-  // was one nudge from sitting flat on the ceiling.
-  const axisTop = Math.max(1, Math.max(motionAtHigh, curveFreeKJ) * 1.35);
+  const axisTop = graphAxisTopKJ();
   // NOT CLAMPED. It used to pin anything outside the panel to the edge, and a
   // pinned curve is a FLATTENED one: wherever the motion dip went below the
   // floor it was drawn shallower than the hump it is supposed to mirror.
@@ -8925,15 +8991,7 @@ function drawEnergyGraph() {
   // and the line is true — which is also the only state in which the dip is
   // drawn, so SYMMETRY IS NEVER COMPROMISED: it is a flat stub that is nerfed,
   // never a curve.
-  const HELD_TOP = 0.55;        // the hottest held temperature, as a share of the bar
-  function shownMotionKJ() {
-    if (!belowStartTemp()) return curveMotionKJ(0);
-    const rank = TEMP_RANK[reactionStartsAt()] || 3;
-    const held = Math.max(1, rank - 1);                // the step below the gate
-    const here = TEMP_LEVELS[tempLevel] || TEMP_LOW;
-    const rel  = Math.min(1, (here / held) * (here / held));   // energy goes as T²
-    return needKJ * HELD_TOP * rel;
-  }
+  const shownMotionKJ = heldMotionKJ;
 
   const yM0 = pyOne(shownMotionKJ());
 
@@ -9133,6 +9191,21 @@ function barChartSpec() {
   }
   const noData = world.bodies.length === 0;
   const mZero  = motionZeroKJ();
+  if (!motionAxisSpansSpeeds) {
+    const fKJ = noData ? 0 : fieldsKJ();
+    const mKJ = noData ? 0 : barMotionKJ();
+    return {
+      bars: [
+        { label: 'Energy of Motion', value: mKJ, max: barAxisTopKJ,
+          color: MOTION_COLOR, glow: MOTION_GLOW },
+        Object.assign(fieldsBar(fKJ), { max: barAxisTopKJ }),
+      ],
+      max: barAxisTopKJ,
+      title: noData ? 'No molecules' : 'Total ' + fmtKJ(mKJ + fKJ),
+      note: noData ? '' : 'the two always add to the same total',
+      noData,
+    };
+  }
   return {
     bars: (() => {
       // The fields bar is drawn on the LINE GRAPH's fields axis, so a bar half
@@ -9316,8 +9389,13 @@ function syncBarPanel() {
   panel.style.display = '';
   const tbH  = document.getElementById('toolbar').offsetHeight;
   const sbEl = document.getElementById('energyBar');
-  const sbH  = sbEl.style.display === 'none' ? 0
-             : (sbEl.classList.contains('visible') ? sbEl.offsetHeight : 0);
+  // THE BARS DO NOT MOVE WHEN THE LINE GRAPH OPENS. The panel stops at the top
+  // of the toggle's row, not at the top of the energy bar: that row is the same
+  // height whether the graph is shown or not, so the bars keep their place and
+  // the graph grows in beside them, into the empty column above the toggle.
+  const btns = document.getElementById('energyBarButtons');
+  const sbH  = sbEl.style.display === 'none' || !sbEl.classList.contains('visible') ? 0
+             : btns.offsetHeight + (sbEl.offsetHeight - sbEl.clientHeight);
   panel.style.top    = tbH + 'px';
   panel.style.bottom = sbH + 'px';
   panel.style.width  = BAR_PANEL_W + 'px';
@@ -9327,45 +9405,6 @@ function syncBarPanel() {
   barChartCanvas.width  = BAR_PANEL_W;
   barChartCanvas.height = Math.max(1, window.innerHeight - tbH - sbH);
 }
-
-// THE TWO NUMBERS ARE SHARES OF THE SAME TOTAL, read off the same scales the
-// line graph and the bar chart are drawn on — so the three readouts agree by
-// construction rather than by three functions happening to work the same way.
-//
-// They were neither of those things. Motion was the MEASURED kinetic energy
-// over the energy at spawn, which the speed band's floor top-ups drive well past
-// 100%; fields was `shownFieldEnergy`, the stored vibration alone, which is zero
-// outright in the shipped bond-storage mode — so the pair read something like
-// "117% 0%" and could not be added up to anything.
-//
-// Now they are the drawn fractions, and in the shipped mode those sum to one by
-// construction (see motionAxisRange). The rounding is done ONCE and the other
-// is taken from it, because rounding both separately is how 51% and 50% end up
-// side by side claiming to be a whole.
-function updateEnergyPct() {
-  const el = document.getElementById('energyPctMotion');
-  const fl = document.getElementById('energyPctFields');
-  if (!el && !fl) return;
-  // THE TRUE SHARES, in kJ/mol, not the drawn ones. They were the drawn
-  // fractions, which worked only while the motion line was pinned so the pair
-  // summed to one on the panel — and the moment the line is allowed to lift
-  // with the temperature, a drawn fraction stops being a share of anything.
-  // Motion and fields ARE the whole of the energy this world holds, so their
-  // shares of the sum of the two are what the numbers have always wanted to
-  // be, they cannot pass 100%, and they are true however the lines are drawn.
-  const fKJ = Math.max(0, fieldsKJ());
-  const mKJ = Math.max(0, motionKJ());
-  const tot = Math.max(1e-6, fKJ + mKJ);
-  const fPct = Math.round(fKJ / tot * 100);
-  const mPct = 100 - fPct;   // rounded once, the other taken from it
-  if (el) el.textContent = mPct + '%';
-  if (fl) fl.textContent = fPct + '%';
-}
-
-// The caption under the percentages is gone. It had been three different
-// sentences about three different axes and was wrong again as soon as the curve
-// stopped being a trace; the two numbers above it say what they are, the labels
-// beside the lines say which is which, and that is the whole of it.
 
 // ─── Controls ─────────────────────────────────────────────────────────────────
 document.getElementById('goBtn').addEventListener('click', () => {
@@ -9412,6 +9451,11 @@ function syncCurveGainSlider() {
   if (ds) ds.value = d;
   if (dv) dv.textContent = d === 0 ? 'measured'
                          : (d > 0 ? '+' : '') + Math.round(d * 100) + '% of chart';
+  const fs = document.getElementById('devGFStart');
+  const fv = document.getElementById('devGFStartVal');
+  const f0 = reactionFieldsStart();
+  if (fs) fs.value = f0;
+  if (fv) fv.textContent = (f0 > 0 ? '+' : '') + Math.round(f0 * 100) + '% of chart';
   // The motion placement is per reaction AND per temperature, so this runs on
   // a temperature press too — see setTemperature.
   const ms = document.getElementById('devGMStart');
@@ -9729,7 +9773,7 @@ document.getElementById('playbackSpeed').addEventListener('change', function () 
 
 // Energy graph show/hide. The key, the graph and the percentage appear together,
 // each via its own `.visible` class (they are display:none by default).
-const GRAPH_PARTS = ['energyGraphKey', 'energyGraphBox', 'energyPercents'];
+const GRAPH_PARTS = ['energyGraphKey', 'energyGraphBox'];
 // ON by default. It was off on the argument that the sim is the thing to look
 // at; with the fields line now fitted to its own axis it is a reaction curve
 // rather than a flat thing along the bottom, and it is worth arriving to.
@@ -9752,6 +9796,14 @@ function updateGraphBtn() { setGraphShown(graphShown); }
 document.getElementById('energyGraphToggle').addEventListener('click', () => {
   setGraphShown(!graphShown);
 });
+
+// THE TOOLBAR SETTLES AFTER THE FIRST LAYOUT — its fonts arrive late and it
+// grows 2 px — and the bar panel hangs off its bottom edge. Measured once at
+// load, the panel kept the stale 184 until something else re-synced it, which
+// was the first press of the graph toggle: the bars jumped 2 px on that press.
+if (window.ResizeObserver) {
+  new ResizeObserver(() => syncBarPanel()).observe(document.getElementById('toolbar'));
+}
 
 // ── Dragging the graph's top edge ───────────────────────────────────────────
 // The energy bar is anchored to the bottom of the window, so a taller graph
@@ -9848,13 +9900,6 @@ document.getElementById('scrubLive').addEventListener('click', storyLive);
 // it looping, which is the "over and over" — press again to stop.
 function syncReplayBtn() {
   const on = !!(replayOn && followOn && !bondTab.on && !sandbox.on);
-  const btn = document.getElementById('replayBtn');
-  if (btn) {
-    btn.classList.toggle('visible', on);
-    btn.disabled = !replay.clip;
-    btn.classList.toggle('looping', replay.loop);
-    btn.innerHTML = replay.loop ? 'STOP<br>REPLAY' : 'REPLAY<br>AGAIN';
-  }
   const reel = document.getElementById('reelBtn');
   if (reel) {
     reel.disabled = !on || !replay.clips.length;
@@ -9891,12 +9936,6 @@ function syncReplayBtn() {
   const row = document.getElementById('replayRow');
   if (row) row.style.opacity = followOn ? '' : '0.45';
 }
-
-document.getElementById('replayBtn').addEventListener('click', () => {
-  if (!replay.clip) return;
-  if (replay.playing) { replay.loop = !replay.loop; syncReplayBtn(); return; }
-  replayAgain();
-});
 
 document.getElementById('reelBtn').addEventListener('click', toggleReel);
 
@@ -9958,7 +9997,7 @@ replayOnBox.addEventListener('change', () => {
       '<span>Full graph at all temps</span>' +
     '</label>' +
     row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, reactionCurveGain(), '#00e5ff') +
-    row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
+    row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, reactionFieldsStart(), '#00e5ff') +
     row('devGFDelta', 'Fields start → end', -1, 1, 0.01, reactionFieldsDrop(), '#00e5ff') +
     row('devGMStart', 'Motion line starts', -0.5, 0.5, 0.01, reactionMotionStart(), '#ff3a6e') +
     // ── ACTIVE ────────────────────────────────────────────
@@ -10368,7 +10407,7 @@ replayOnBox.addEventListener('change', () => {
   // number over another's picture. The shipped values live in REACTIONS.
   bind('devCurveGain', v => { currentReaction().curveGain = v; drawEnergyGraph(); }, false,
        v => v.toFixed(2) + '\u00d7');
-  bind('devGFStart', v => { graphFieldsStart = v; drawEnergyGraph(); }, false,
+  bind('devGFStart', v => { currentReaction().fieldsStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGMStart', v => {
     const r = currentReaction();
@@ -10833,6 +10872,66 @@ window.speedHistogram = function (bins = 9) {
     h.forEach((c, i) => console.log(
       (lo + i * w).toFixed(0).padStart(5) + ' |' + '█'.repeat(c)));
   }
+  return rows;
+};
+
+// THE BARS AGAINST THE GRAPH, at the three moments that carry the story:
+// BEFORE (spawn), MID (the top of the hump — the most fields the run reaches)
+// and AFTER (products made, or the end of the run). Headless, like
+// runBreakTests: stepWorld is driven directly, then the world is respawned as
+// it was.
+//
+// What to read: `fields` must be the bond energy (it is `fieldsKJ()` — there
+// is nothing else it could be), `total` must not move within a run (drift 0),
+// `motion` must never pin at zero, and the bar shares (`bar F`, `bar M`, of the
+// bars' shared scale) should tell the same story as the line shares (`line F`,
+// `line M`, of the graph's band) — which is taller, and which way each moved.
+window.runBarAudit = function (seconds = 120) {
+  const save = { r: reaction, L: tempLevel, T: tempTarget, C: tempCurrent, run: running };
+  setRunning(false);
+  const lineShares = p => {
+    const top = graphAxisTopKJ();
+    const held = belowStartTemp() ? heldMotionKJ() - motionDrawnKJ(0) : 0;
+    const fAt = q => fieldsDrawnKJ(q) / top + fieldsDrawOffset(q);
+    const mAt = q => (motionDrawnKJ(q) + held) / top
+                   + reactionMotionStart() - fieldsDropOffset(q);
+    const pts = fn => [-1, 0, 0.5, 1, 2].map(x => ({ x, y: fn(Math.max(0, Math.min(1, x))) }));
+    return { f: splineYAt(pts(fAt), p), m: splineYAt(pts(mAt), p) };
+  };
+  const rows = [];
+  for (const r of Object.keys(REACTIONS)) {
+    const temps = [...new Set([REACTIONS[r].startsAt || 'high', 'high'])];
+    for (const T of temps) {
+      setReaction(r, false);
+      tempLevel = T; tempTarget = tempCurrent = TEMP_LEVELS[T];
+      spawnWorld();
+      setTemperature(T);
+      const snap = (moment, p) => {
+        const f = fieldsKJ(), m = barMotionKJ(), l = lineShares(p);
+        return { reaction: r, temp: T, moment, p: +p.toFixed(2),
+                 fields: Math.round(f), motion: Math.round(m), total: Math.round(f + m),
+                 'bar F': +(f / barAxisTopKJ).toFixed(2), 'bar M': +(m / barAxisTopKJ).toFixed(2),
+                 'line F': +l.f.toFixed(2), 'line M': +l.m.toFixed(2) };
+      };
+      const before = snap('before', 0);
+      let mid = null, after = null, peakF = -Infinity;
+      for (let i = 0; i < seconds * 60 && !after; i++) {
+        stepWorld(1 / 60);
+        const p = reactionProgress(), f = fieldsKJ();
+        if (p <= 0.5 + 1e-6 && f > peakF) { peakF = f; mid = snap('mid', p); }
+        if (p >= 0.99) after = snap('after', p);
+      }
+      if (!after) after = snap('end (' + seconds + ' s)', reactionProgress());
+      for (const row of [before, mid || before, after]) {
+        row.drift = row.total - before.total;
+        rows.push(row);
+      }
+    }
+  }
+  setReaction(save.r, false);
+  tempLevel = save.L; tempTarget = save.T; tempCurrent = save.C;
+  spawnWorld(); setTemperature(save.L); setRunning(save.run);
+  console.table(rows);
   return rows;
 };
 
