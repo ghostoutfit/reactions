@@ -7539,6 +7539,45 @@ function reactionCanStart() {
 // catalyst — drawn, never named.
 function curvePeakKJ() { return curveReactKJ + drawnBarrierKJ(); }
 
+// HOW MUCH BIGGER THE WHOLE SHAPE IS DRAWN THAN IT IS.
+//
+// The reaction's energies are a small part of what the world is carrying: at
+// HIGH the motion is several times the entire fields range, and sharing one
+// scale with it — which is what makes the mirror visible at all — left the
+// hump at 11-21% of the panel. True, symmetrical, and too shallow to read.
+//
+// So everything the curve says is magnified about the REACTANT level, which
+// is the one point that must not move: the hump, the exothermic drop, the
+// motion dip and the activation bar all grow by the same factor, so the three
+// readings stay exactly equal to each other and the mirror is untouched. What
+// is lost is the absolute height of the curve against the axis, which was
+// never the reading — the comparisons are.
+//
+// Same bargain as the water pivot, the bar chart's raised zero and massVisual:
+// the number is wrong and the behaviour it shows is right. Nothing physical
+// reads any of this; `curveFieldsKJ` feeds the drawing and nothing else.
+// 1.8 is the largest that keeps every curve inside the frame. Measured, the
+// binding case is hydrazine at MED: a catalysed world running cold has little
+// motion to spend, so an over-magnified dip goes through the floor and the
+// mirror breaks where it most needs to hold. At 1.8 the worst fields end sits
+// at 3.1% of the panel and the worst dip bottoms at 5.9%; at 2.6 they were
+// -2.2% and -14.4%, both clipped.
+let CURVE_GAIN = 1.8;
+
+// The fields curve as DRAWN, magnified about the reactants.
+function fieldsDrawnKJ(p) {
+  return curveReactKJ + (curveFieldsKJ(p) - curveReactKJ) * CURVE_GAIN;
+}
+// ...and motion as drawn, which is the total less it — so the dip is the hump
+// turned over, pixel for pixel, whatever the gain is.
+function motionDrawnKJ(p) { return totalKJ - fieldsDrawnKJ(p); }
+
+// A measured reading placed on the magnified curve, so a marker sits ON its
+// own line instead of beside it.
+function drawnFromMeasured(kj) {
+  return curveReactKJ + (kj - curveReactKJ) * CURVE_GAIN;
+}
+
 function curveFieldsKJ(p) {
   const q = Math.max(0, Math.min(1, p));
   const peak = curvePeakKJ();
@@ -8507,7 +8546,7 @@ function drawEnergyGraph() {
   // Drawn at their TRUE kilojoules on the shared axis — no per-line zero shift,
   // because a shift is a different origin and two lines with different origins
   // cannot be read against each other.
-  const fieldsPts = build(curveFieldsKJ, pyOne);
+  const fieldsPts = build(fieldsDrawnKJ, pyOne);
 
   // THE ACTIVATION ENERGY, THREE TIMES OVER. It is the height of the fields
   // bump, the depth of the motion dip, and the height of this dotted line above
@@ -8517,7 +8556,7 @@ function drawEnergyGraph() {
   // The reading is whether the flat motion line clears it, and that is the same
   // statement as "the dip would not go below zero": a world with less motion
   // than the barrier cannot pay for it.
-  const needKJ = drawnBarrierKJ();
+  const needKJ = drawnBarrierKJ() * CURVE_GAIN;
 
   // WHAT THE MOTION LINE IS DRAWN AT, which while the gate holds is not what it
   // is. A world held below its reaction's own temperature must not be shown
@@ -8544,7 +8583,7 @@ function drawEnergyGraph() {
   const yM0 = pyOne(shownMotionKJ());
   const motionPts = cold
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
-    : build(curveMotionKJ, pyOne);
+    : build(motionDrawnKJ, pyOne);
   // The graph's own offset and tilt on the fields line — see graphFieldsStart.
   const atP = [0, 0, 0.5, 1, 1];
   fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
@@ -8634,7 +8673,7 @@ function drawEnergyGraph() {
   // markers exist to show.
   for (const [y, col, glow] of [
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
-    [cold ? yM0 : pyOne(motionKJ()), motionCol, motionGlow]]) {
+    [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ())), motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
     graphCtx.shadowColor = glow;
@@ -9652,6 +9691,12 @@ replayOnBox.addEventListener('change', () => {
     '<div style="font-size:9px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.4;margin-top:8px;">' +
       'Line graph</div>' +
     row('devGraphSmooth', 'Curve smoothing', 0, 1, 0.05, graphSmooth, '#00e5ff') +
+    row('devCurveGain', 'Curve exaggeration', 1, 3, 0.05, CURVE_GAIN, '#00e5ff') +
+    '<div style="opacity:0.45;font-size:10px;">how much bigger the whole shape ' +
+      'is drawn than it is — the hump, the dip, the drop and the activation ' +
+      'bar all grow together about the REACTANTS, so the three stay equal and ' +
+      'the mirror holds. Past about 1.8 a cold catalysed world’s dip goes ' +
+      'through the floor. 1 is the honest shape</div>' +
     row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
     row('devGFDelta', 'Fields line change', -1, 1, 0.01, graphFieldsDelta, '#00e5ff') +
     '<div style="opacity:0.45;font-size:10px;">the GRAPH\u2019s fields line only ' +
@@ -9817,6 +9862,8 @@ replayOnBox.addEventListener('change', () => {
   bind('devBarZero', v => { barZeroAt = v; anchorBarScale(); }, false,
        v => v > 0 ? Math.round(v * 100) + '% of Low\u2019s motion' : 'true zero');
   bind('devFieldsZero', v => fieldsZeroKJ = v, false, v => Math.round(v) + ' kJ/mol');
+  bind('devCurveGain', v => { CURVE_GAIN = v; drawEnergyGraph(); }, false,
+       v => v.toFixed(2) + '\u00d7');
   bind('devGFStart', v => { graphFieldsStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGFDelta', v => { graphFieldsDelta = v; drawEnergyGraph(); }, false,

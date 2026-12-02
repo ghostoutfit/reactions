@@ -4932,11 +4932,32 @@ bump, the depth of the dip, and the height of the dotted line above the axis flo
 one number. On one linear scale they come out the same size without being made to,
 which is what makes them read as one fact rather than three coincidences. Measured:
 
-| | hump | dip | activation bar |
-| --- | --- | --- | --- |
-| hydrogen | 12.8% | 12.8% | **12.8%** |
-| methane | 21.5% | 21.5% | **21.5%** |
-| hydrazine | 11.7% | 11.7% | **11.7%** |
+| | hump = dip = bar | drop |
+| --- | --- | --- |
+| hydrogen | **19.0%** | 6.7% |
+| methane | **38.5%** | 11.8% |
+| hydrazine | **19.4%** | 4.9% |
+
+### The whole shape is magnified about the reactants
+
+`CURVE_GAIN` (1.8, dev slider **Curve exaggeration**). The reaction's energies are a
+small part of what the world carries — at HIGH the motion is several times the entire
+fields range — and sharing one scale with it, which is what makes the mirror visible
+at all, left the hump at 11–21% of the panel. True, symmetrical and too shallow to
+read.
+
+So everything the curve says is magnified about the **reactant level**, the one point
+that must not move: hump, exothermic drop, motion dip and activation bar all grow by
+the same factor, so the three readings stay exactly equal and the mirror is untouched.
+What is lost is the curve's absolute height against the axis, which was never the
+reading — the comparisons are. Measured readings go through `drawnFromMeasured` so a
+marker sits ON its line rather than beside it.
+
+**1.8 is the largest that keeps every curve inside the frame**, and the binding case
+is hydrazine at MED: a catalysed world running cold has little motion to spend, so an
+over-magnified dip goes through the floor and the mirror breaks exactly where it most
+needs to hold. At 1.8 the worst fields end sits at 3.1% of the panel and the worst dip
+bottoms at 5.9%; at 2.6 they were −2.2% and −14.4%, both clipped.
 
 **THE PEAK IS THE BARRIER, not the all-atoms-free height.** A catalyst gives a cheaper
 road, and on a reaction coordinate a cheaper road is a LOWER PEAK — so `curvePeakKJ()`
