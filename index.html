@@ -3025,6 +3025,7 @@ const REACTIONS = {
   // it: 2.2 / 5 / 8 all produced the same mix of instant starts and duds.
   hydrogen: {
     activationLabelAbove: true,   // the room under the bar is the KE line's
+    motionStartAt: { high: -0.12 },   // HIGH only; LOW and MED take the default
     label: 'H₂ + O₂  →  H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 2, O2: 1, He: 0, CH4: 0 },   // ONE unit; x reactantAmount
