@@ -9749,29 +9749,22 @@ replayOnBox.addEventListener('change', () => {
     '<div style="height:1px;background:rgba(255,255,255,0.12);margin:11px 0 2px;"></div>' +
     '<div style="font-size:9px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.4;margin-top:8px;">' +
       'Valence electrons</div>' +
-    row('devESpeed', 'Electron speed', 0.02, 0.6, 0.01, eSpeed,      '#ff3a8a') +
-    row('devESteer', 'Path steering',  0.02, 1,   0.02, eSteer,      '#ff3a8a') +
-    row('devERound', 'Lobe roundness',   0,   1,   0.05, eRound,      '#ff3a8a') +
-    '<div style="opacity:0.45;font-size:10px;margin-top:3px;">' +
-      '1 = a true circle round each atom; width below only bites below 1</div>' +
-    row('devEWidth', 'Figure-8 width',  0.6, 2.4, 0.05, eWidth,      '#ff3a8a') +
-    row('devEWand',  'Width jitter',    0,   0.8, 0.02, eWander,     '#ff3a8a') +
-    row('devERad',   'Reach jitter',    0,   0.8, 0.02, eRadial,     '#ff3a8a') +
-    row('devETilt',  'Lobe swing',      0,   0.6, 0.02, eTilt,       '#ff3a8a') +
+    // THE TWELVE ELECTRON-PATH SLIDERS ARE GONE: speed, steering, roundness,
+    // figure-8 width, the three jitters, ring radius, both lone radii and both
+    // lone speeds. They tuned the shape of a path that the shipped view does
+    // not draw — the shells view seats its electrons as DOTS and ignores the
+    // walk entirely — so they were twelve controls over a picture nobody is
+    // looking at, in the longest group in the panel. The variables keep their
+    // tuned values; only the dials went. Git has them if the figure-8 is ever
+    // the picture again.
+    //
+    // What is left here is the two feature SWITCHES, which turn a thing on and
+    // off rather than tune a number.
     '<label style="display:flex;align-items:center;gap:7px;margin:9px 0 2px;cursor:pointer;">' +
       '<input type="checkbox" id="devCircles" style="margin:0">' +
       '<span>H₂ bond as two circles</span>' +
     '</label>' +
     '<div id="devCirclesNote" style="opacity:0.45;font-size:10px;margin-left:21px;"></div>' +
-    row('devCircR',  'H₂ ring radius', 0.5, 1.8, 0.05, bondCircleR, '#ff3a8a') +
-    row('devLoneR',  'Lone orbit radius', 0.4, 2.2, 0.05, loneRadius, '#ff3a8a') +
-    row('devLoneRB', 'Bonded lone radius', 0.2, 1.2, 0.05, loneRadiusBonded, '#ff3a8a') +
-    row('devLoneS',  'Lone orbit speed',  0.005, 0.2, 0.005, loneSpeed, '#ff3a8a') +
-    row('devLoneSF', 'Free-atom speed',   1,    12,  0.5,  loneSpeedFree, '#ff3a8a') +
-    row('devNucleus', 'Nucleus size', 0, 24, 1, nucleusDiameter, '#ff80b0') +
-    row('devSphereA', 'Sphere opacity', 0.15, 1, 0.05, sphereOpacity, '#9fd0ff') +
-    row('devSphereD', 'Sphere depth',   0,    1, 0.05, sphereDepth,   '#9fd0ff') +
-    row('devSeamT',   'Seam tilt',      0,    1, 0.02, seamTilt,      '#9fd0ff') +
     '<label style="display:flex;align-items:center;gap:7px;margin:9px 0 2px;cursor:pointer;">' +
       '<input type="checkbox" id="devLone" checked style="margin:0">' +
       '<span>Lone pairs (non-bonding)</span>' +
@@ -9782,6 +9775,16 @@ replayOnBox.addEventListener('change', () => {
       '<span>\u2026also on bonded atoms</span>' +
     '</label>' +
     '<div id="devLoneBondedNote" style="opacity:0.45;font-size:10px;margin-left:21px;"></div>' +
+    '<div style="height:1px;background:rgba(255,255,255,0.12);margin:11px 0 2px;"></div>' +
+    // These four were under VALENCE ELECTRONS and are not about them: a
+    // nucleus and the space-filling view. They only sat there because the
+    // electron sliders were between them and a heading of their own.
+    '<div style="font-size:9px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.4;margin-top:8px;">' +
+      'Nucleus &amp; space-filling</div>' +
+    row('devNucleus', 'Nucleus size', 0, 24, 1, nucleusDiameter, '#ff80b0') +
+    row('devSphereA', 'Sphere opacity', 0.15, 1, 0.05, sphereOpacity, '#9fd0ff') +
+    row('devSphereD', 'Sphere depth',   0,    1, 0.05, sphereDepth,   '#9fd0ff') +
+    row('devSeamT',   'Seam tilt',      0,    1, 0.02, seamTilt,      '#9fd0ff') +
     '<div style="height:1px;background:rgba(255,255,255,0.12);margin:11px 0 2px;"></div>' +
     '<div style="font-size:9px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.4;margin-top:8px;">' +
       'Bond breaking</div>' +
@@ -9923,14 +9926,6 @@ replayOnBox.addEventListener('change', () => {
   }, false, v => Math.round(v * 100) + '%');
   bind('devDrag', v => vibDrag = v, false, v => v === 0 ? 'off' : '-' +
        Math.round((1 - Math.sqrt(1 - v)) * 100) + '% at full');
-  bind('devESpeed', v => eSpeed      = v, false, v => v.toFixed(2));
-  bind('devESteer', v => eSteer      = v, false, v => v.toFixed(2));
-  bind('devERound', v => eRound      = v, false, v => v.toFixed(2));
-  bind('devEWidth', v => eWidth      = v, false, v => v.toFixed(2));
-  bind('devEWand',  v => eWander     = v, false, v => v.toFixed(2));
-  bind('devERad',   v => eRadial     = v, false, v => v.toFixed(2));
-  bind('devETilt',  v => eTilt       = v, false, v => v.toFixed(2));
-  bind('devCircR',  v => bondCircleR = v, false, v => v.toFixed(2) + '\u00d7');
   bind('devShWobA', v => shellWobbleAmp = v, false,
        v => v > 0 ? Math.round(v * 100) + '% of the shell' : 'still');
   bind('devShWobHz', v => shellWobbleHz = v, false,
@@ -10070,11 +10065,6 @@ replayOnBox.addEventListener('change', () => {
   bind('devBreakSlow', v => breakSlow = v, false,
        v => v.toFixed(2) + '\u00d7 (' + (v * Math.SQRT2).toFixed(2) + '\u00d7 parent)');
   bind('devBreakK', v => breakKick     = v, false, v => v.toFixed(2) + '\u00d7');
-  bind('devLoneR',  v => loneRadius  = v, false, v => v.toFixed(2) + '\u00d7');
-  bind('devLoneRB', v => loneRadiusBonded = v, false,
-       v => Math.round(v * 100) + '% of lone r');
-  bind('devLoneS',  v => loneSpeed   = v, false, v => v.toFixed(3));
-  bind('devLoneSF', v => loneSpeedFree = v, false, v => v.toFixed(1) + '\u00d7');
   bind('devNucleus', v => nucleusDiameter = v, false, v => v + ' px');
   bind('devSphereA', v => sphereOpacity = v, false, v => v.toFixed(2));
   bind('devSphereD', v => sphereDepth   = v, false, v => v.toFixed(2));
