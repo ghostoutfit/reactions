@@ -3039,6 +3039,10 @@ const REACTIONS = {
   // 120 s at this setting with every reactant intact.
   methane: {
     activationLabelAbove: true,   // the room under the bar is the KE line's
+    // Dialled in against the picture. 4.0 put this curve's peak 20px through
+    // the ceiling; 2.5 is inside the 2.71 its own start height allows.
+    curveGain: 2.5,
+    fieldsDrop: -0.05,
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
@@ -3087,7 +3091,7 @@ const REACTIONS = {
     // is its own because 4.0 puts this curve's peak through the ceiling; and
     // the heat show halves the rise from MED, which is where this reaction
     // starts, to HIGH.
-    graphTilt: -0.13,           // DRAWN exaggeration — see fieldsDrawOffset
+    fieldsDrop: -0.23,          // DRAWN exaggeration — see fieldsDrawOffset
     curveGain: 2.3,
     keHeatShow: 0.5,
     products: ['HHHN', 'NN'],
@@ -7223,9 +7227,18 @@ let motionDrawStart  = 0;     // the MOTION line's own placement, independent
 // line and not the other would say the energy went nowhere. The start is the
 // opposite kind of thing: sliding a whole line up the panel changes the size
 // of nothing on it, so each line is free to be placed where it reads best.
+// A REACTION STATES ITS DROP OUTRIGHT, it does not nudge a global one. It used
+// to be `graphTilt`, added on top of `graphFieldsDelta` — which meant a
+// reaction wanting LESS drop than the default had to carry a POSITIVE number
+// to get a negative result, and the figure in the table was never the figure
+// on the screen. `graphFieldsDelta` is now just the default for a reaction
+// that names none.
+function reactionFieldsDrop() {
+  const d = currentReaction().fieldsDrop;
+  return d == null ? graphFieldsDelta : d;
+}
 function fieldsDropOffset(p) {
-  const tilt = currentReaction().graphTilt || 0;
-  return (graphFieldsDelta + tilt) * Math.max(0, (p - 0.5) * 2);
+  return reactionFieldsDrop() * Math.max(0, (p - 0.5) * 2);
 }
 function fieldsDrawOffset(p) { return graphFieldsStart + fieldsDropOffset(p); }
 const SMOOTH_MAX_PASSES = 20;
@@ -7550,6 +7563,7 @@ let motionAxisSpansSpeeds = false;  // see motionAxisRange — the either/or
 // for while the dip is still the same size as the hump.
 let motionHeatShow = 0.10;          // how much of a temperature change lifts the line
 let curveTotalRefKJ = 0;            // the total this world spawned with
+let curveKeRefKJ    = 0;            // the KE line's fixed point, anchored at spawn
 let curveTotalLoKJ  = 0;   // the run's total at LOW, for the motion frame
 let curveTotalHiKJ  = 0;   // ...and at HIGH
 let curveFreeKJ     = 0;   // SB_FREE_ATOM x every atom in the world
@@ -7618,6 +7632,14 @@ function anchorCurve() {
   curveTotalHiKJ = barFullKJ;
   curveTotalLoKJ = fieldsKJ() + nominalMotionKJ(TEMP_LOW);
   curveTotalRefKJ = totalKJ;     // where the motion line sits before any heating
+  // THE KE REFERENCE IS ANCHORED HERE TOO, and it has to be: `nominalMotionKJ`
+  // sums over `world.bodies`, and the body list is the one thing in this sim
+  // that changes constantly — molecules peel into fragments and fragments join
+  // into products, so a reference recomputed per frame DRIFTS AS THE REACTION
+  // RUNS, and takes the whole drawn KE line with it. That is a shifting
+  // baseline under the one line that is supposed to hold still.
+  curveKeRefKJ = curveReactKJ +
+                 nominalMotionKJ(TEMP_LEVELS[reactionStartsAt()] || TEMP_HIGH);
 }
 
 // ─── IS THE WORLD HOT ENOUGH FOR ANY OF THIS TO HAPPEN? ──────────────────────
@@ -7727,8 +7749,9 @@ function reactionKeHeatShow() {
 function drawnTotalKJ() {
   const k = reactionKeHeatShow();
   if (k === 1) return totalKJ;
-  const ref = curveReactKJ + nominalMotionKJ(TEMP_LEVELS[reactionStartsAt()] || TEMP_HIGH);
-  return ref + (totalKJ - ref) * k;
+  // `curveKeRefKJ` is anchored at spawn — see anchorCurve. Recomputing it here
+  // read the live body list and slid the line as the reaction progressed.
+  return curveKeRefKJ + (totalKJ - curveKeRefKJ) * k;
 }
 
 // TUNING ONLY. Draws the full curve — hump, dip and all — at every
@@ -9277,6 +9300,13 @@ function syncCurveGainSlider() {
   const g = reactionCurveGain();
   if (sl)  sl.value = g;
   if (val) val.textContent = g.toFixed(2) + '\u00d7';
+  // The drop dial is the same kind of thing and goes the same way.
+  const ds = document.getElementById('devGFDelta');
+  const dv = document.getElementById('devGFDeltaVal');
+  const d = reactionFieldsDrop();
+  if (ds) ds.value = d;
+  if (dv) dv.textContent = d === 0 ? 'measured'
+                         : (d > 0 ? '+' : '') + Math.round(d * 100) + '% of chart';
 }
 
 // The dev panel's composition dials, put back in step with `composition`. The
@@ -9762,7 +9792,7 @@ replayOnBox.addEventListener('change', () => {
     '</label>' +
     row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, reactionCurveGain(), '#00e5ff') +
     row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
-    row('devGFDelta', 'Fields start → end', -1, 1, 0.01, graphFieldsDelta, '#00e5ff') +
+    row('devGFDelta', 'Fields start → end', -1, 1, 0.01, reactionFieldsDrop(), '#00e5ff') +
     row('devGMStart', 'Motion line starts', -0.5, 0.5, 0.01, motionDrawStart, '#ff3a6e') +
     // ── ACTIVE ────────────────────────────────────────────
     // THE WORKING SET, not a favourites list. The panel is over a thousand
@@ -10175,7 +10205,7 @@ replayOnBox.addEventListener('change', () => {
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGMStart', v => { motionDrawStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
-  bind('devGFDelta', v => { graphFieldsDelta = v; drawEnergyGraph(); }, false,
+  bind('devGFDelta', v => { currentReaction().fieldsDrop = v; drawEnergyGraph(); }, false,
        v => v === 0 ? 'measured' : (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGraphSmooth', v => graphSmooth = v, false,
        v => v > 0 ? Math.round(v * 100) + '%' : 'raw steps');
