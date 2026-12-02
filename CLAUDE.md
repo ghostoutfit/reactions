@@ -6251,6 +6251,39 @@ electrons". **Reactions:** "Temp" label reads "Temperature" at 11px; the ×N
 amount and species counts are 13-14px, with the counters' line height cut to
 1.15 so the toolbar stays 186 px.
 
+**One Bond: pulled apart, the bonding electrons become ordinary shell
+electrons.** They used to park on the point facing the partner, brighter than
+the rest and dead still, which read as still held. Now, by `bondFree()` (0 at
+1.4x, 1 at 3.0x — `BOND_SHARE_HOLD`/`GONE`), their drawn position, colour and
+glow blend into a shell electron's (`bondShellSpot`: same radius and wobble),
+and every outer electron on each atom slides to an even spacing round the ring
+(`evenAng`, turned by a circular mean so each moves as little as possible — a
+lone H electron stays about where it was).
+
+**600 kJ/mol per free atom, everywhere (was 500).** At 500 a Sandbox CO2 read
+-98 (1500 for three atoms, 1598 in its two C=O). Now `SB_FREE_ATOM = 600` and
+One Bond's `SEPARATED_TOTAL = 2 x SB_FREE_ATOM` (1200). Anything in this file
+that says 500 / 1000 for the free-atom level predates this. Sandbox: H2 764, O2
+705, CH4 1348, CO2 202, NH3 1227, N2H4 1873.
+
+Reactions was moved over without touching its tuning. The line graph has no
+numbers and its offsets are fractions of a panel tuned at 500, so it is HELD
+there: `graphAxisTopKJ` scales by `GRAPH_FREE_ATOM` (500), and
+`graphFieldsLift()` drops the fields line by exactly the added 100 x atoms (the
+motion line is total less fields, so the constant cancels out of it). Verified
+with a seeded `runBarAudit`: every line F/M value identical before and after,
+drift 0 everywhere. The bars read the real 600: fields +100 x atoms, and the
+motion start still scales with fields (`curveReactKJ x m/f`) so the start ratio
+matches the line. Cost, accepted: the motion bar's dip at the hump is a smaller
+share of a bigger bar (hydrogen HIGH mid 0.22 -> 0.37 against the line's 0.04).
+
+**One Bond: squeezed bonds glow white-hot.** The lobe's width is a fraction of
+the bond length, so squeezing used to shrink it. `squish` (0 at r0, 1 at
+`BOND_MIN_MULT`) widens and brightens the lobe and adds `drawBondSquishCore`, an
+additive white-to-pink radial glow between the nuclei, steady (a shimmer
+read as a pulse and was removed). Dev
+sliders: "One Bond squeeze glow" (3.0) and "squeeze size" (1.5).
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

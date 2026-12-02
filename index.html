@@ -1085,7 +1085,7 @@
         <span id="sbEnergy" style="font-size:22px;font-weight:700;color:#c46cff;text-shadow:0 0 10px rgba(196,108,255,0.7);">0</span>
         <span style="font-size:12px;font-weight:700;color:#c46cff;opacity:0.8;">kJ/mol</span>
       </div>
-      <!-- The readout counts every free atom's 500 whether or not anything is
+      <!-- The readout counts every free atom's 600 whether or not anything is
            drawn for it; this is the switch that makes the picture say it too. -->
       <div style="display:flex;flex-direction:column;gap:3px;justify-content:center;padding:8px 0;min-width:186px;">
         <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;">
@@ -1762,6 +1762,17 @@ const BOND_ARROW_PUSH_CAP = 2.5;
 // fully apart. The kJ/mol readout still separates those cases exactly; it is
 // only the colour that runs out.
 let BOND_FIELD_BOOST   = 1.30;
+// SQUEEZED, THE GLOW HAS TO SHOUT. The lobe's width is a fraction of the bond's
+// length, so squeezing a bond SHRANK its glow — the most energy-dense state on
+// the tab drew as the smallest, dimmest thing on it. Under compression both are
+// boosted, ramping from 0 at the natural length to full at BOND_MIN_MULT:
+// the lobe's brightness x (1 + bondSquishGlow / 3) and width x (1 +
+// bondSquishSize), and on top of it a steady white-hot core and halo
+// (drawBondSquishCore), added light, as strong as bondSquishGlow says. The
+// heatmap alone tops out at its pinkest and just goes flat; the core is what
+// reads as energy with nowhere to go.
+let bondSquishGlow = 3.0;
+let bondSquishSize = 1.5;
 const BOND_FIELD_SQUEEZE = 0.85;
 
 // The lobe never starts from nothing. At the natural separation the stored
@@ -1864,10 +1875,24 @@ const BOND_ENERGY = { 'H-H': 436, 'H-O': 463, 'O-O': 495, 'C-O': 358, 'C-H': 413
 const BOND_ENERGY_MAX = Math.max(...Object.values(BOND_ENERGY));   // 495, O=O
 
 // What a free atom carries on its own, kJ/mol, so that a pair fully apart reads
-// 1000 and a bonded one reads 1000 - D. One Bond set this scale; the Sandbox and
+// 1200 and a bonded one reads 1200 - D. One Bond set this scale; the Sandbox and
 // the Reactions bar chart both read in it, so it lives here with the energies
 // rather than inside any one tab.
-const SB_FREE_ATOM = 500;
+//
+// 600, NOT 500. At 500 a CO2 read -98 in the Sandbox: three atoms are 1500 and
+// its two C=O hold 1598. The zero is arbitrary — only changes in energy are
+// physical — but energy in fields below zero is not a thing, and 600 clears
+// the deepest molecule here with room (CO2 +202, N2 +259).
+const SB_FREE_ATOM = 600;
+
+// THE LINE GRAPH WAS TUNED AT 500 AND IS KEPT THERE. It carries no numbers, and
+// every offset on it (fieldsStart, motionStartAt, fieldsDrop) is a fraction of
+// a panel whose scale was set by 500 per atom. Raising the base adds the same
+// constant to every fields value and nothing to motion, so the picture is held
+// exactly by keeping the scale at 500 and dropping the fields line by that
+// constant — see graphAxisTopKJ and graphFieldsLift. The bars, which do carry
+// numbers, read the real 600.
+const GRAPH_FREE_ATOM = 500;
 
 // Water's bend, as water actually is. Both the sandbox's snap and makeBody's
 // bent triatomic use it, so there is one angle, not two.
@@ -7257,7 +7282,15 @@ function reactionFieldsStart() {
   const f = currentReaction().fieldsStart;
   return f == null ? graphFieldsStart : f;
 }
-function fieldsDrawOffset(p) { return reactionFieldsStart() + fieldsDropOffset(p); }
+function fieldsDrawOffset(p) { return reactionFieldsStart() + fieldsDropOffset(p) - graphFieldsLift(); }
+// What raising SB_FREE_ATOM above GRAPH_FREE_ATOM added to every fields value,
+// as a share of the graph — taken back off so the fields line sits where it was
+// tuned. The motion line needs nothing: it is the total less fields, and the
+// constant cancels out of it.
+function graphFieldsLift() {
+  const lift = curveFreeKJ * (1 - GRAPH_FREE_ATOM / SB_FREE_ATOM);
+  return lift / graphAxisTopKJ();
+}
 const SMOOTH_MAX_PASSES = 20;
 const SMOOTH_W = 0.5;
 
@@ -8789,7 +8822,9 @@ function graphAxisTopKJ() {
   // 1.35 of headroom: `totalKJ` creeps above its spawn anchor as the ramp
   // delivers, and at 1.2 hydrazine's HIGH line reached 99.3% of the panel and
   // was one nudge from sitting flat on the ceiling.
-  return Math.max(1, Math.max(motionAtHigh, curveFreeKJ) * 1.35);
+  // At the graph's own 500 per atom, not the bars' 600: see GRAPH_FREE_ATOM.
+  const free = curveFreeKJ * GRAPH_FREE_ATOM / SB_FREE_ATOM;
+  return Math.max(1, Math.max(motionAtHigh, free) * 1.35);
 }
 
 // WHAT THE MOTION STUB IS DRAWN AT while the gate holds — see drawEnergyGraph,
@@ -8865,6 +8900,8 @@ function weakestProductBondKJ() {
 }
 function barMotionStartKJ() {
   const s = graphStartShares();
+  // Scales with fields: at 600 per atom fields is bigger, and motion grows by
+  // the same factor so the two bars keep the line graph's ratio at the start.
   const fromStart = curveReactKJ * Math.max(0, s.m) / Math.max(1e-6, s.f);
   if (belowStartTemp()) return fromStart;      // the gate holds: no hump to pay for
   const climb = Math.max(0, curveFreeKJ - curveReactKJ - weakestProductBondKJ());
@@ -10348,6 +10385,8 @@ replayOnBox.addEventListener('change', () => {
       '1 = all the way round</div>' +
     row('devShHold',  'One Bond centre hold', 0.01, 1, 0.01, bondCentreHold, '#7bffd0') +
     row('devArrowLen', 'One Bond arrow length', 0.1, 1.5, 0.05, bondArrowLen, '#ffd84d') +
+    row('devSquishGlow', 'One Bond squeeze glow', 0, 8, 0.25, bondSquishGlow, '#c46cff') +
+    row('devSquishSize', 'One Bond squeeze size', 0, 6, 0.25, bondSquishSize, '#c46cff') +
     '<div style="opacity:0.45;font-size:10px;">One Bond only \u2014 the shells ' +
       'view seats its bonding electrons outright</div>' +
     '<div style="height:1px;background:rgba(255,255,255,0.12);margin:11px 0 2px;"></div>' +
@@ -10568,6 +10607,8 @@ replayOnBox.addEventListener('change', () => {
        false, v => Math.round(v * 360) + '\u00b0');
   bind('devShHold',   v => bondCentreHold = v, false, v => v.toFixed(2));
   bind('devArrowLen', v => bondArrowLen = v, false, v => v.toFixed(2) + '\u00d7 r0');
+  bind('devSquishGlow', v => bondSquishGlow = v, false, v => '+' + v.toFixed(2) + '\u00d7');
+  bind('devSquishSize', v => bondSquishSize = v, false, v => '+' + v.toFixed(2) + '\u00d7');
 
   // Equipartition on/off, so both can be compared side by side
   const equi = panel.querySelector('#devEqui');
@@ -11372,7 +11413,7 @@ const WORK_FULL_AT = 0.98;
 //
 // The glow never depended on this: the lobe's colour follows the work done,
 // which is the same quantity wherever the zero sits. Only the number moves.
-const SEPARATED_TOTAL = 1000;   // kJ/mol, the common height of free atoms
+const SEPARATED_TOTAL = 2 * SB_FREE_ATOM;   // kJ/mol, the common height of free atoms
 
 function bondShownFor(D, work) {
   return (SEPARATED_TOTAL - D) + D * work;
@@ -11483,6 +11524,32 @@ function initBondElectrons() {
       if (sh === outer) toBond = 0;
     });
   });
+  // WHERE EACH OUTER ELECTRON GOES ONCE THE BOND HAS LET GO: evenly round the
+  // valence shell, as on any free atom. Bonded, the shared ones face the
+  // partner and the rest crowd the far side; pulled past BOND_SHARE_GONE there
+  // is no partner left to face, and a ring still lopsided towards the other atom
+  // says they are interacting. Order round the ring is kept.
+  [0, 1].forEach(side => {
+    const away = side ? 0 : Math.PI;
+    const ring = bondTab.shellE.filter(e => e.side === side && e.outer)
+      .concat(bondTab.dots.filter(d => d.side === side));
+    const rel = e => { let a = (e.ang - away) % (Math.PI * 2);
+      if (a > Math.PI) a -= Math.PI * 2; if (a <= -Math.PI) a += Math.PI * 2; return a; };
+    ring.sort((p, q) => rel(p) - rel(q));
+    // The even ring turned to whatever angle moves them least (a circular
+    // mean): a lone H electron stays about where it was rather than swinging
+    // half way round its atom to the far side.
+    const n = ring.length, step = Math.PI * 2 / n;
+    let sx = 0, sy = 0;
+    ring.forEach((e, k) => { sx += Math.cos(e.ang - k * step); sy += Math.sin(e.ang - k * step); });
+    const phi = Math.atan2(sy, sx);
+    ring.forEach((e, k) => {
+      e.evenAng = phi + k * step;
+      // Unwrapped next to its own angle, so the blend turns the short way.
+      while (e.evenAng - e.ang > Math.PI) e.evenAng -= Math.PI * 2;
+      while (e.evenAng - e.ang < -Math.PI) e.evenAng += Math.PI * 2;
+    });
+  });
 
   // Each bonding electron gets a side of the axis and a tier, so four of them
   // on a double bond do not pile up.
@@ -11492,11 +11559,27 @@ function initBondElectrons() {
 
 // Where a bonding electron would sit if it had gone home: on its own atom's
 // outer shell, at the angle its slot gives it.
+// How far the bond has let go: 0 while shared, 1 once the electrons are home.
+function bondFree() { return 1 - bondShare(bondTab.sep, bondTab.r0); }
+
+// The angle an outer electron sits at, sliding from its bonded spot to its
+// even free-atom spot as the bond lets go.
+function bondRingAng(e, f) {
+  return (e.evenAng == null ? e.ang : e.ang + (e.evenAng - e.ang) * f) + bondTab.spin;
+}
+
+// Exactly where a shell electron is drawn — same radius, same wobble — so a
+// bonding electron that has gone home cannot be told from the others.
+function bondShellSpot(e, at, z, f) {
+  const r = shellRadius(at.el, e.shell, z);
+  const ang = bondRingAng(e, f);
+  const [wx, wy] = shellWobbleAt(e.ang * 3.1 + e.side * 1.9 + e.shell, r,
+                                 e.inner ? null : at.el);
+  return { x: at.x + Math.cos(ang) * r + wx, y: at.y + Math.sin(ang) * r + wy };
+}
+
 function bondDotHome(d, atoms, z) {
-  const at = atoms[d.side];
-  const R  = valenceRadius(at.el) * z;
-  const ang = d.ang + bondTab.spin;
-  return { x: at.x + Math.cos(ang) * R, y: at.y + Math.sin(ang) * R };
+  return bondShellSpot(d, atoms[d.side], z, bondFree());
 }
 
 // Start the dots where they will END UP, not on their own atoms. Placing them
@@ -11626,6 +11709,9 @@ function drawBondTab() {
   const [A, B] = bondTabAtoms();
   const z = bondTabZoom();
   const work    = bondWorkFraction(bondTab.sep, bondTab.r0);
+  // 0 at the natural length or wider, 1 squeezed all the way to BOND_MIN_MULT.
+  const squish  = Math.max(0, Math.min(1,
+    (1 - bondTab.sep / bondTab.r0) / (1 - BOND_MIN_MULT)));
 
   // The field lobe, through the same heatmap the main tab uses. Brightness is
   // the stored energy, so the lobe GROWS as you pull — ALL THE WAY OUT, and it
@@ -11655,7 +11741,7 @@ function drawBondTab() {
     // the ramp is the strongest bond ON THIS TAB and nothing clips.
     mag: bondShownMag(bondTabD())
          * (BOND_FIELD_FLOOR + (1 - BOND_FIELD_FLOOR) * work)
-         * BOND_FIELD_GAIN * BOND_FIELD_BOOST,
+         * BOND_FIELD_GAIN * BOND_FIELD_BOOST * (1 + bondSquishGlow / 3 * squish),
     // Narrower than the main tab's lobe. FIELD_WIDTH is a fraction of the bond
     // LENGTH and the gaussian reaches 2.5 sigma, so a squeeze of 1 gave a lobe
     // reaching ~193 px either side of a 257 px bond — taller than the bond is
@@ -11665,10 +11751,12 @@ function drawBondTab() {
     // Colour follows the stored energy: a bond pulled to the end of its travel
     // is full pink and stays there. This used to read "not the fade", back when
     // there was a fade for it to disagree with.
-    load: work,
+    load: Math.max(work, squish),
   }];
   drawFieldHeatmap(ctx, seg, W, H,
-    { width: BOND_FIELD_WIDTH, gain: BOND_FIELD_GAIN, colormap: BOND_COLORMAP });
+    { width: BOND_FIELD_WIDTH * (1 + bondSquishSize * squish),
+      gain: BOND_FIELD_GAIN, colormap: BOND_COLORMAP });
+  if (squish > 0) drawBondSquishCore(A, B, z, squish);
 
   // Shell bands under everything, so the electrons sit on top of their shells —
   // and in layer order, so a C–O squeezed to where the two discs overlap shows
@@ -11692,22 +11780,31 @@ function drawBondTab() {
   }
 
   // Every non-bonding electron, on its own atom's shell, in that atom's colour.
+  const free = bondFree();
   for (const e of bondTab.shellE) {
     const at = [A, B][e.side];
-    const r  = shellRadius(at.el, e.shell, z);
-    const ang = e.ang + bondTab.spin;
-    const [wx, wy] = shellWobbleAt(e.ang * 3.1 + e.side * 1.9 + e.shell, r,
-                                   e.inner ? null : at.el);
-    drawElectronDot(ctx, at.x + Math.cos(ang) * r + wx, at.y + Math.sin(ang) * r + wy,
-                    e.inner ? INNER_E_COLOUR : elemEInk(at.el), e.inner);
+    const s = bondShellSpot(e, at, z, e.outer ? free : 0);
+    drawElectronDot(ctx, s.x, s.y, e.inner ? INNER_E_COLOUR : elemEInk(at.el), e.inner);
   }
 
   // The bonding electrons last, over everything. Each keeps the colour of the
   // atom it came from, wherever on the bond it currently is — which is what
   // makes pulling them apart legible: you watch each one go home.
+  //
+  // AS THE BOND LETS GO THEY BECOME ORDINARY SHELL ELECTRONS. Left to the
+  // spring alone they parked on the point facing the partner, brighter than
+  // their neighbours and dead still — pinned in place, which reads as still
+  // held by the other atom. So position, colour and glow all blend into the
+  // shell electron's by `free`, and by BOND_SHARE_GONE they are the same.
   for (const dot of bondTab.dots) {
-    drawElectronDot(ctx, dot.x, dot.y, ELEMENTS[[A, B][dot.side].el].rgb, false,
-                    null, bondDotGain);
+    const at = [A, B][dot.side];
+    const s = bondShellSpot(dot, at, z, free);
+    const mix = (u, v) => u + (v - u) * free;
+    const c1 = _rgbOf(ELEMENTS[at.el].rgb).split(',').map(Number);
+    const c2 = _rgbOf(elemEInk(at.el)).split(',').map(Number);
+    const rgb = c1.map((v, n) => Math.round(mix(v, c2[n]))).join(',');
+    drawElectronDot(ctx, mix(dot.x, s.x), mix(dot.y, s.y), rgb, false,
+                    null, mix(bondDotGain, 1));
   }
 
   // A ring on each atom says "this is the handle". It is drawn at the GRAB
@@ -11730,6 +11827,26 @@ function drawBondTab() {
   if (bondTab.hoverBoth) drawBondTip(bondTab.hoverBoth);
 
   ctx.textAlign = 'left';
+}
+
+// The squeezed bond's white-hot core: a radial glow between the nuclei, added
+// light, growing with the squeeze. Steady — a shimmer was tried and read as a
+// pulse, which says something is happening over time when nothing is.
+function drawBondSquishCore(A, B, z, squish) {
+  const cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
+  const base = Math.max(valenceRadius(A.el), valenceRadius(B.el)) * z;
+  const R = base * (0.5 + 0.9 * (1 + bondSquishSize / 3) * squish);
+  const k = Math.min(1, squish * bondSquishGlow / 3);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+  g.addColorStop(0,    'rgba(255,255,255,' + (0.95 * k).toFixed(3) + ')');
+  g.addColorStop(0.18, 'rgba(255,225,250,' + (0.75 * k).toFixed(3) + ')');
+  g.addColorStop(0.45, 'rgba(255,90,210,'  + (0.40 * k).toFixed(3) + ')');
+  g.addColorStop(1,    'rgba(255,40,180,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
 // The force each atom feels from the bond, as -dU/dr of the same Morse well the
