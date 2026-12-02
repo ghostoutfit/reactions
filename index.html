@@ -8272,6 +8272,19 @@ const STORY_HZ  = 30;     // samples a second
 // from the gate lifting to the point it was plainly going to finish.
 const STORY_ENOUGH = 0.75;   // share of the product bonds that counts as done
 
+// THE LEAD IS RECORDED BEFORE THE PRESS, which is the only place it can come
+// from. It used to be the dead air between lifting the gate and the first bond
+// going — and at HIGH there is barely any: the first break lands a fifth of a
+// second after the press, so the bar opened with the reaction already under
+// way and there was nothing level to scrub across.
+//
+// So the rolling window runs while the world is still cold, and the gate press
+// no longer starts the recording — it just happens partway along one already
+// in progress. What that buys is a stretch of FLAT KE before the heat goes in,
+// which is the thing worth being able to park on: the line is level, the bar
+// is above it, and nothing has happened yet.
+const STORY_LEAD = 3.5;      // seconds kept before the first break
+
 const story = {
   frames: [], t: 0, acc: 0,
   recording: false, done: false,
@@ -8308,16 +8321,17 @@ function storyReset() {
 function recordStory(dt) {
   if (story.done || story.scrub) return;
 
-  // BELOW THE GATE THERE IS NOTHING TO RECORD. Dropping back to a temperature
-  // that cannot start the reaction throws away what was collected, because a
-  // run that never began is not the run this bar is for — unless a bond has
-  // already gone, in which case the reaction IS under way and cooling it down
-  // is part of the story.
-  if (belowStartTemp()) {
-    if (story.recording && story.firstBreak === null) storyReset();
-    return;
-  }
-
+  // BELOW THE GATE IT STILL RECORDS, as a rolling window — that is where the
+  // lead comes from, and a cold world holding still is exactly the level
+  // stretch the bar wants to open on. Nothing accumulates: until the first
+  // bond goes, the trim below keeps only the last STORY_LEAD seconds, so a
+  // world left sitting cold for ten minutes costs the same 105 frames as one
+  // left for ten seconds.
+  //
+  // It no longer throws the recording away on dropping below the gate either.
+  // That reset existed because recording STARTED at the press, so being below
+  // it meant a run that never began; now the cold stretch is the thing being
+  // collected, and the only reset is a new world.
   if (!story.recording) {
     story.recording = true;
     story.t = 0; story.acc = 0;
@@ -8332,9 +8346,10 @@ function recordStory(dt) {
   if (story.firstBreak === null && breakCount > 0) story.firstBreak = story.t;
 
   // Before anything has broken this is a rolling window, so however long the
-  // world takes to catch, the recording opens STORY_PAD seconds before it does.
+  // world sits cold and however long it then takes to catch, the recording
+  // opens STORY_LEAD seconds before the first break.
   if (story.firstBreak === null) {
-    while (story.frames.length > 1 && story.frames[0].t < story.t - STORY_PAD) story.frames.shift();
+    while (story.frames.length > 1 && story.frames[0].t < story.t - STORY_LEAD) story.frames.shift();
   }
 
   // `reactionProgress` is two halves with ALL ATOMS FREE pinned at 0.5, so the
