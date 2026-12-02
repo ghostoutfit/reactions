@@ -6152,11 +6152,17 @@ takes (`barMotionKJ`). So the title total is constant within a run; measured,
 drift **0** at every moment of every audited run. Deterministic and nominal like
 the line: no reroll on RESET, and it moves to its new place on the button press.
 
-**Floored at the hump where the reaction can run.** Started below the climb to
-every-atom-free, motion hits zero part way up and stops paying for bonds, which
-breaks the total. Hydrazine's drawn curve is magnified 2.3x and peaks under
-all-free, so its start ratio gave 2,544 at MED against a real climb of 4,354.
-The floor is the whole climb plus the share the graph leaves motion at its peak.
+**Floored at the climb a run actually makes, where the reaction can run.**
+Started below the climb, motion hits zero part way up and stops paying for
+bonds, which breaks the total. The climb is **one product bond short of every
+atom free**, because the first product bond forms before the last reactant bond
+goes (`weakestProductBondKJ`). Measured over 30 hydrazine runs the peak never
+passed 4,790 = 5,181 less one N–H; methane's peaked at 7,463 = 7,926 less one
+O–H. Floored at all-free instead, hydrazine's MED motion bar stood 5,672 against
+fields' 3,819 where the graph has the two lines level; now it is 4,790, as close
+to level as it can be without running out. A run that does come fully apart is
+clamped at zero for that last bond's worth; none of the 30 did. Everywhere the
+graph ratio is already above the floor — every HIGH — the bar just follows it.
 
 **Both bars share one scale** (`barAxisTopKJ`, anchored at spawn over all three
 temperatures), so the taller bar is the bigger number.

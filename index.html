@@ -3076,7 +3076,7 @@ const REACTIONS = {
     fieldsDrop: -0.23,          // DRAWN exaggeration — see fieldsDrawOffset
     curveGain: 2.3,
     keHeatShow: 0.5,
-    motionStartAt: { med: 0.20, high: 0 },   // LOW takes the default
+    motionStartAt: { med: 0.05, high: 0 },   // LOW takes the default
     fieldsStart: 0.06,          // the fields line's placement; others take graphFieldsStart
     products: ['HHHN', 'NN'],
     steps: ['HN', 'HHN', 'HHHN', 'NN'],
@@ -8811,23 +8811,38 @@ function graphStartShares() {
 // spawn) and the drawn line, so like the line it does not reroll on RESET, and
 // it moves to its new place the moment a temperature is pressed.
 //
-// BUT NEVER LESS THAN THE HUMP COSTS, wherever the reaction can run. Motion
-// pays for every bond that breaks, so if the bar starts below the climb to
-// every-atom-free it hits zero part way up and stops paying — the total stops
-// being a total. The drawn curve cannot be trusted for this: hydrazine's is
-// magnified 2.3x and peaks well under all-free, and measured, its start ratio
-// gives 2,544 at MED against a real climb of 4,354. So the floor is the whole
-// climb plus whatever share the graph leaves motion at its own peak, so the
-// bar at the top of the hump stands where the line does.
+// BUT NEVER LESS THAN THE CLIMB A RUN ACTUALLY MAKES, wherever the reaction can
+// run. Motion pays for every bond that breaks, so a bar that starts below the
+// climb hits zero part way up and stops paying — the total stops being a total.
+//
+// THE CLIMB IS ONE PRODUCT BOND SHORT OF EVERY ATOM FREE. The first product
+// bond forms before the last reactant bond goes, so the fields peak stops that
+// bond short of all-free. Measured, 30 hydrazine runs: the peak never passed
+// 4,790 = 5,181 less one N-H (391); methane's peaked at 7,463 = 7,926 less one
+// O-H (463). Floored at all-free instead, hydrazine's MED bar stood 5,672
+// against fields' 3,819 where the graph has them level; at this floor it is
+// as close to level as it can be without running out. A run that does come
+// fully apart is clamped at zero for that last bond's worth — none of the 30
+// did. The bar otherwise follows the graph: `fromStart` wins wherever it is
+// already above the floor, which is every HIGH.
+function weakestProductBondKJ() {
+  let least = Infinity;
+  for (const k of currentReaction().products || []) {
+    const els = JOIN_STEPS[k];
+    if (!els) continue;
+    for (const bd of moleculeBonds(els)) {
+      const a = els[bd[0]], c = els[bd[1]];
+      least = Math.min(least, bd[2] ? bondDFor(a, c, bd[2]) : bondEnergy(a, c));
+    }
+  }
+  return isFinite(least) ? least : 0;
+}
 function barMotionStartKJ() {
   const s = graphStartShares();
   const fromStart = curveReactKJ * Math.max(0, s.m) / Math.max(1e-6, s.f);
   if (belowStartTemp()) return fromStart;      // the gate holds: no hump to pay for
-  const top = graphAxisTopKJ();
-  const fPeak = fieldsDrawnKJ(0.5) / top + fieldsDrawOffset(0.5);
-  const mPeak = motionDrawnKJ(0.5) / top + reactionMotionStart() - fieldsDropOffset(0.5);
-  const atPeak = curveFreeKJ * Math.max(0, mPeak) / Math.max(1e-6, fPeak);
-  return Math.max(fromStart, (curveFreeKJ - curveReactKJ) + atPeak);
+  const climb = Math.max(0, curveFreeKJ - curveReactKJ - weakestProductBondKJ());
+  return Math.max(fromStart, climb);
 }
 function barMotionKJ() {
   return Math.max(0, barMotionStartKJ() + curveReactKJ - fieldsKJ());
