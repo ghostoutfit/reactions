@@ -7709,8 +7709,7 @@ function anchorCurve() {
   // into products, so a reference recomputed per frame DRIFTS AS THE REACTION
   // RUNS, and takes the whole drawn KE line with it. That is a shifting
   // baseline under the one line that is supposed to hold still.
-  curveKeRefKJ = curveReactKJ +
-                 nominalMotionKJ(TEMP_LEVELS[reactionStartsAt()] || TEMP_HIGH);
+  curveKeRefKJ = nominalTotalAtKJ(TEMP_LEVELS[reactionStartsAt()] || TEMP_HIGH);
 }
 
 // ─── IS THE WORLD HOT ENOUGH FOR ANY OF THIS TO HAPPEN? ──────────────────────
@@ -7817,12 +7816,36 @@ function reactionKeHeatShow() {
   const k = currentReaction().keHeatShow;
   return k == null ? 1 : k;
 }
+// THE DRAWN TOTAL IS NOMINAL, NOT MEASURED, and this is the last place the
+// spawn's dice were still reaching the picture.
+//
+// `totalKJ` is anchored from the world as it was actually launched, and the
+// launch speeds come off a truncated bell and the spins off another — so the
+// same reaction at the same temperature carries a different total on every
+// refresh, and the KE line, which is that total less the fields curve, started
+// somewhere different every time. Nothing can be dialled in against a line
+// that moves when you reload.
+//
+// So the line is drawn from what this composition WOULD hold at this
+// temperature: the nominal motion at HIGH, anchored at spawn in
+// `curveTotalHiKJ`, scaled as T squared. It still rises as the world is
+// heated, still tracks the ramp frame by frame through `tempCurrent`, and
+// still mirrors the fields curve exactly — it just does not reroll.
+//
+// WHAT STAYS MEASURED: the bars, the percentages and every number in the
+// audit. This is the drawing, and the drawing is about the reaction rather
+// than about which particular world you happened to spawn.
+function nominalTotalAtKJ(T) {
+  const hi = Math.max(1, curveTotalHiKJ - curveReactKJ);   // nominal motion at HIGH
+  const f = T / TEMP_HIGH;
+  return curveReactKJ + hi * f * f;
+}
 function drawnTotalKJ() {
+  const base = nominalTotalAtKJ(tempCurrent);
   const k = reactionKeHeatShow();
-  if (k === 1) return totalKJ;
-  // `curveKeRefKJ` is anchored at spawn — see anchorCurve. Recomputing it here
-  // read the live body list and slid the line as the reaction progressed.
-  return curveKeRefKJ + (totalKJ - curveKeRefKJ) * k;
+  if (k === 1) return base;
+  // `curveKeRefKJ` is anchored at spawn — see anchorCurve.
+  return curveKeRefKJ + (base - curveKeRefKJ) * k;
 }
 
 // TUNING ONLY. Draws the full curve — hump, dip and all — at every
@@ -7856,8 +7879,10 @@ function curveFieldsKJ(p) {
 // constant: a hump in fields IS a dip in motion. The temperature moves
 // `totalKJ`, so turning the heat up lifts the whole motion line — the flat
 // stretch before the reaction starts along with the rest of it.
+// Nominal too — see drawnTotalKJ. This is what the cold stub is drawn at, and
+// a stub that is being compared with a fixed bar must not jitter either.
 function curveMotionKJ(p) {
-  return Math.max(0, totalKJ - curveFieldsKJ(p));
+  return Math.max(0, nominalTotalAtKJ(tempCurrent) - curveFieldsKJ(p));
 }
 
 // ONE SHAPE, TWO SUBJECTS, THE SAME PLACE ON THE PANEL.
