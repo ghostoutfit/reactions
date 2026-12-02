@@ -2918,7 +2918,7 @@ const REACTIONS = {
   // it: 2.2 / 5 / 8 all produced the same mix of instant starts and duds.
   water: {
     label: 'H₂ + O₂  →  H₂O',
-    activation: 2.4,
+    activation: 1.6, startsAt: 'high',
     composition: { H2: 2, O2: 1, He: 0, CH4: 0 },   // ONE unit; x reactantAmount
     icon: 'H2', recombine: true,
     bondsPerUnit: 4,            // 2 waters, two O–H each
@@ -2930,7 +2930,7 @@ const REACTIONS = {
   // 120 s at this setting with every reactant intact.
   combustion: {
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
-    activation: 2.4,
+    activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
     icon: 'CH4', recombine: true,
     bondsPerUnit: 6,            // 1 CO2 at two bonds, 2 waters at two
@@ -2978,7 +2978,7 @@ const REACTIONS = {
     // under that. A graph promising a reaction to a world where nothing is
     // happening is worse than either answer on its own, so the bar goes above
     // the prediction too and Low is flat in both senses.
-    activation: 0.55,
+    activation: 0.55, startsAt: 'med',
   },
 };
 const DEFAULT_REACTION = 'water';
@@ -4540,6 +4540,7 @@ function reactionActivation() {
 }
 
 function breakThreshold(b) {
+  if (reactantBlocked(b)) return Infinity;
   const f = bondEnergyFactor(b);
   if (!f) return Infinity;
   const r = isReactant(b);
@@ -4562,6 +4563,11 @@ function vibLoad(b) {
   // 'hidden' keeps the accumulation and blinds the colour to it — this is the
   // single place the ramp reads the field, so nothing else has to know.
   if (!vibVisible()) return 0;
+  // Below the reaction's own temperature nothing can break, so "full pink means
+  // about to go" has nothing to mean — a bond glowing its way to pink and then
+  // sitting there is a worse lie than showing nothing. The stored energy is
+  // still counted in the fields bar; this is the same bargain `hidden` makes.
+  if (reactantBlocked(b)) return 0;
   const f = bondEnergyFactor(b);
   // Divided by the same ease the threshold is, so "full pink" still means
   // "about to go". Left undivided, an eased reactant would break while its
@@ -4607,8 +4613,41 @@ function returnFieldEnergy(b, amount) {
 // to a bond that is not breaking.
 // HOW MANY COLLISIONS A REACTANT BOND MAY STACK, over and above its order.
 //
-// SHIPS AT 1, ITS OWN NO-OP. It is here because it is the one lever that moves
-// HIGH's starting tail, and because what it costs is worth writing down.
+// ── THE TEMPERATURE A REACTION NEEDS ────────────────────────────────────────
+//
+// A HARD GATE, not a statistical one: below its own temperature a reaction's
+// reactants cannot break at all, whatever the collisions do.
+//
+// This is a modelling decision and worth being honest about in here, because
+// what it replaces is the thing most of this section is about. The dose ladder
+// gives HIGH about 2.25x MED, and across eight-run samples the spread of what a
+// world actually manages is wider than that gap — so "MED never starts and HIGH
+// always does" is not something the ladder can deliver by tuning. Every setting
+// that made HIGH prompt also let MED through (see `reactantStack`).
+//
+// Real kinetics gets its sharpness from the Arrhenius factor: the SHARE of
+// collisions clearing the barrier falls off far faster with temperature than
+// their mean size does. This gate is that cliff, drawn as a step instead of a
+// steep curve. It is less true in its mechanism and much truer in its result,
+// which is the same bargain `waterPivot` and the bar chart's raised zero make.
+//
+// With MED held by rule, the activation energy is free to be set purely on how
+// promptly HIGH starts — the two requirements stop fighting because only one of
+// them is still being asked of the ladder.
+const TEMP_RANK = { low: 1, med: 2, high: 3 };
+function reactionStartsAt() { return currentReaction().startsAt || 'high'; }
+function belowStartTemp() {
+  // The BUTTON, not `tempCurrent`: the gate lifts the instant it is pressed, so
+  // the ramp is part of the wait rather than coming after it.
+  return (TEMP_RANK[tempLevel] || 1) < (TEMP_RANK[reactionStartsAt()] || 3);
+}
+function reactantBlocked(b) { return belowStartTemp() && isReactant(b); }
+
+// How many collisions a reactant bond may stack, over and above its order.
+//
+// SHIPS AT 3. On its own it could not be used at all: it fixes HIGH's starting
+// tail and unblocks MED by the very same mechanism. With the hard gate above
+// holding MED by rule, it is free to do the one thing it is good at.
 //
 // At 1 — one hit's worth for a single bond — the ladder between the temperature
 // buttons is carried almost entirely by the SIZE of the biggest hit, which goes
@@ -4629,9 +4668,10 @@ function returnFieldEnergy(b, amount) {
 //     4       3.0       comb 3/16                   3/4
 //     4       3.5       comb 4/16                   1/4
 //
-// No setting does both. Raising the bar to re-block MED costs HIGH its prompt
-// start at about the same rate as the deeper stack bought it, which is what
-// "the two temperatures are not far enough apart" looks like from the outside.
+// No setting of the LADDER does both. Raising the bar to re-block MED costs
+// HIGH its prompt start at about the same rate as the deeper stack bought it,
+// which is what "the two temperatures are not far enough apart" looks like from
+// the outside — and is why MED is now held by the gate instead.
 //
 // MEASURE IT FROM THE PRESS. An earlier pass ran the temperature ramp to
 // completion and started the clock after it, which scored every run that broke
@@ -4642,7 +4682,7 @@ function returnFieldEnergy(b, amount) {
 // REACTANTS ONLY, like every other dial the temperature buttons are tuned on. A
 // product stores nothing under STRONG PRODUCTS, and an intermediate is not what
 // a temperature button is being set against.
-let reactantStack = 1;
+let reactantStack = 3;
 
 function bondLevels(b) {
   const bd = breakableBond(b);

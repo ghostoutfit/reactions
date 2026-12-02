@@ -5764,7 +5764,56 @@ predicts from a nominal peak dose of 0.62 at Low. A graph promising a reaction
 to a world where nothing is happening is worse than either answer alone, so the
 bar goes above the prediction too.
 
-### HIGH's starting tail, and why it is not a tuning problem
+### The temperature a reaction needs is a HARD GATE
+
+```javascript
+water: { activation: 1.6, startsAt: 'high' }
+combustion: { activation: 1.6, startsAt: 'high' }
+hydrazine:  { activation: 0.55, startsAt: 'med' }
+```
+
+Below its own `startsAt`, a reaction's reactants **cannot break at all**, whatever the
+collisions do. `breakThreshold` returns `Infinity`, which also makes
+`reactionCanStart` false, so the graph is flat for the same reason the world is quiet.
+
+**This replaces a thing the dose ladder could not do.** The ladder gives HIGH about
+2.25× MED, and the spread of what a world actually manages is wider than that gap — so
+"MED never starts and HIGH always does" was not available by tuning. Every setting
+that made HIGH prompt also let MED through; the measurements are below.
+
+Real kinetics gets its sharpness from Arrhenius: the *share* of collisions clearing the
+barrier falls off far faster with temperature than their mean size does. **The gate is
+that cliff drawn as a step instead of a steep curve** — less true in its mechanism,
+much truer in its result, which is the same bargain `waterPivot` and the bar chart's
+raised zero make.
+
+With MED held by rule, the activation energy is free to be set purely on how promptly
+HIGH starts, because only one requirement is still being asked of the ladder. It came
+down 2.4 → **1.6**, and `reactantStack` went to **3** (see below).
+
+**The gate reads the BUTTON, not `tempCurrent`**, so it lifts the instant the
+temperature is pressed and the ramp counts as part of the wait rather than coming
+after it.
+
+**`vibLoad` is gated too.** Below the start temperature nothing can break, so "full
+pink means about to go" has nothing to mean, and a bond glowing its way to pink and
+then sitting there is a worse lie than showing nothing. The stored energy is still
+counted in the fields bar — the same bargain `hidden` makes.
+
+#### Measured
+
+| | HIGH | MED | LOW |
+| --- | --- | --- | --- |
+| water | **0/16** over 2 s, median 0.15 s, max 1.63 | 0 breaks in 120 s | 0 breaks |
+| combustion | **0/16** over 2 s, median 0.07 s, max 0.57 | 0 breaks in 120 s | — |
+| hydrazine | 0/12, max 0.45 s | **0/12**, max 1.32 s | 0 breaks in 120 s |
+
+`reactionCanStart` is false at water LOW/MED, combustion MED and hydrazine LOW, and
+true at water HIGH and hydrazine MED — so the curve appears exactly where the reaction
+does. All three still run to completion with `totalKJ` drift exactly **0**: water
+reaches six waters and zero free atoms in **8 s** at HIGH.
+
+### Why the ladder alone could not do it
 
 Asked for: never more than 2 seconds from hitting the target temperature to the
 first break. Measured from the press — median **0.4 s**, which is not the complaint.
@@ -5779,8 +5828,9 @@ The ramp is part of the wait being timed, so it belongs inside the measurement. 
 same mistake is why "6/6 within 0.4 s" was once recorded for activation 2.4; it does
 not reproduce.
 
-`reactantStack` is the one lever that moves the tail, and **it cannot be used**,
-because it unblocks MED by the same mechanism:
+`reactantStack` is the one lever that moves the tail, and **on its own it cannot be
+used**, because it unblocks MED by the same mechanism. With the hard gate above
+holding MED, it is free to do its job, and it ships at **3**:
 
 | stack | activation | HIGH over 2 s | MED broke (must be 0) |
 | --- | --- | --- | --- |
