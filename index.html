@@ -1011,11 +1011,20 @@
              other things you watch rather than three screens down a dev panel.
              The button beside it plays every moment caught so far, round and
              round; pressing it again hands the world straight back. -->
-        <div style="display:flex;align-items:center;gap:7px;" id="replayRow">
-          <label class="toggle-label" style="margin:0">
+        <!-- min-width is the row's WIDEST state, measured: the hint reads
+             205.3px against 167.4 for LOCK+ALL and 153.2 for neither, so
+             without it the VISUALS box breathed 307 to 360 and dragged
+             everything beside it about every time an atom was picked. Pinned,
+             the box holds one width whatever the row is showing. -->
+        <div style="display:flex;align-items:center;gap:7px;min-width:206px;" id="replayRow">
+          <label class="toggle-label" style="margin:0" id="replayLabel">
             <input type="checkbox" id="replayOnBox" checked>
             <span class="field-label-electric">Replay</span>
           </label>
+          <!-- Says what the switch is waiting for. There is nothing to replay
+               until an atom is being followed, and a dead checkbox with no
+               reason beside it is just a dead checkbox. -->
+          <span id="replayHint" style="font-size:11px;letter-spacing:0.3px;white-space:nowrap;opacity:0.5;">Click a particle to follow</span>
           <button id="loopBtn" class="btn" style="flex:0 0 auto;padding:3px 8px;font-size:11px;letter-spacing:0.4px;white-space:nowrap;">LOCK</button>
           <button id="reelBtn" class="btn" style="flex:0 0 auto;padding:3px 8px;font-size:11px;letter-spacing:0.4px;white-space:nowrap;">ALL</button>
         </div>
@@ -9830,8 +9839,27 @@ function syncReplayBtn() {
     loop.classList.toggle('active', replay.loop);
     loop.textContent = replay.loop ? 'STOP' : 'LOCK';
   }
+  // NOTHING TO REPLAY UNTIL AN ATOM IS BEING FOLLOWED. The clips are moments
+  // in one atom's life — a join or a break it was part of — so until one is
+  // picked the switch has no subject and is held greyed with the hint beside
+  // it saying what to do. The hint takes the buttons' place rather than
+  // sitting beside them, so the row is one thing or the other and the VISUALS
+  // box does not change width (see #replayRow's min-width).
+  const following = followOn && followUid !== 0;
   const box = document.getElementById('replayOnBox');
-  if (box && box.checked !== replayOn) box.checked = replayOn;
+  if (box) {
+    if (box.checked !== replayOn) box.checked = replayOn;
+    box.disabled = !following;
+  }
+  const lab = document.getElementById('replayLabel');
+  if (lab) lab.style.opacity = following ? '' : '0.4';
+  const hint = document.getElementById('replayHint');
+  if (hint) hint.style.display = following ? 'none' : '';
+  // LOCK and ALL only exist once the replay is switched on and has something
+  // to be about.
+  const showBtns = following && replayOn;
+  if (loop) loop.style.display = showBtns ? '' : 'none';
+  if (reel) reel.style.display = showBtns ? '' : 'none';
   const row = document.getElementById('replayRow');
   if (row) row.style.opacity = followOn ? '' : '0.45';
 }
