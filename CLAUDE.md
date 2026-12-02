@@ -4949,26 +4949,33 @@ zero and the hump does not; subtracting it from one and not the other compared a
 shifted quantity with an unshifted one and put combustion's flat line above its bar at
 LOW, where nothing happens.
 
-#### Where it agrees with the world, and where it does not
+#### The bar is the hump LOWERED BY THE CHEAPER ROUTE
+
+The hump is what the *bonds* cost. What a reaction has to clear is that lowered by
+whatever cheaper route it has, and `reactionActivation()` is that number and nothing
+else — so `drawnBarrierKJ()` is the hump in proportion to it, against the 1.6 that an
+uncatalysed reaction ships at.
+
+**The catalyst is never named on screen.** What there is to notice is that one
+reaction goes at a temperature its bonds say it should not; what is doing that is the
+next question, and not one this panel answers.
+
+It is also what makes the drawing agree with the world. Hydrazine's bare hump is
+5,181 against 3,976 of motion at MED — the bar uncleared while the reaction plainly
+runs. Lowered to **1,781** it is cleared at MED and not at LOW, which is exactly when
+it goes.
 
 | | LOW | MED | HIGH |
 | --- | --- | --- | --- |
-| water | agrees | **clears, but inert** | agrees |
-| combustion | agrees | **clears, but inert** | agrees |
-| hydrazine | agrees | **reacts without clearing** | agrees |
+| hydrogen | agrees | **clears, but inert** | agrees |
+| methane | agrees | **clears, but inert** | agrees |
+| hydrazine | agrees | agrees | agrees |
 
-**LOW and HIGH agree in all three.** Every disagreement is at MED, and each is a
-deliberate decision rather than a drawing fault:
-
-- Water and combustion clear the bar at MED on *average* energy and still do nothing,
-  because `startsAt` clamps them. That is the honest cost of the clamp — the line
-  makes it visible. It is also not wrong as chemistry: having enough energy on average
-  is not the same as having it concentrated in one collision, which is what a barrier
-  actually asks for.
-- Hydrazine reacts at MED **below** its own bar, which is what a catalyst IS — a
-  cheaper path than the barrier the bonds alone would set. Drawing the bar at its
-  catalysed height instead (scaling by `reactionActivation()`) would make this one
-  agree; the two clamped cases would not.
+**7 of 9.** The two that remain are the `startsAt` clamp, and they are the honest cost
+of it: at MED those worlds really do carry more total motion than the barrier and are
+held by a rule. It is not wrong as chemistry either — having enough energy *on
+average* is not the same as having it concentrated in one collision, which is what a
+barrier actually asks for.
 
 Measured with the temperature set BEFORE the spawn — set it after and `totalKJ` stays
 anchored to the previous world, which read combustion's LOW motion as 23,908 against
@@ -5950,10 +5957,16 @@ bar goes above the prediction too.
 ### The temperature a reaction needs is a HARD GATE
 
 ```javascript
-water: { activation: 1.6, startsAt: 'high' }
-combustion: { activation: 1.6, startsAt: 'high' }
-hydrazine:  { activation: 0.55, startsAt: 'med' }
+hydrogen:  { activation: 1.6,  startsAt: 'high' }
+methane:   { activation: 1.6,  startsAt: 'high' }
+hydrazine: { activation: 0.55, startsAt: 'med'  }
 ```
+
+**They are named for their FUEL, not for one of them's product.** `water` and
+`combustion` was the old pair and it was wrong twice over: hydrogen and methane BOTH
+combust, so "combustion" names neither of them, and "water" is a product both of them
+make. The keys are `hydrogen`, `methane`, `hydrazine`; only `DEFAULT_REACTION` and the
+two table keys ever referred to them, so the rename touched three lines.
 
 Below its own `startsAt`, a reaction's reactants **cannot break at all**, whatever the
 collisions do. `breakThreshold` returns `Infinity`, which also makes

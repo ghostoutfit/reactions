@@ -2964,7 +2964,7 @@ const REACTIONS = {
   // At 2.4, six of six started within 0.4 s, and Med held for 120 s untouched
   // with the graph flat. Raising VIB_TAU was tried first and does nothing for
   // it: 2.2 / 5 / 8 all produced the same mix of instant starts and duds.
-  water: {
+  hydrogen: {
     label: 'H₂ + O₂  →  H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 2, O2: 1, He: 0, CH4: 0 },   // ONE unit; x reactantAmount
@@ -2977,7 +2977,7 @@ const REACTIONS = {
   // The same 2.4, and the same numbers: measured, combustion's reactants sit on
   // exactly water's ladder, so one value does for both. Its MED was held for
   // 120 s at this setting with every reactant intact.
-  combustion: {
+  methane: {
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
@@ -3040,7 +3040,7 @@ const REACTIONS = {
     activation: 0.55, startsAt: 'med',
   },
 };
-const DEFAULT_REACTION = 'water';
+const DEFAULT_REACTION = 'hydrogen';
 let reaction = DEFAULT_REACTION;
 function currentReaction() { return REACTIONS[reaction] || REACTIONS[DEFAULT_REACTION]; }
 
@@ -6102,6 +6102,7 @@ function stepDissociation() {
 // below the drawing calls these while `replayShown` is set.
 let replayShown = null;        // the bodies currently on screen, or null
 let replayShownTotal = 0;      // totalKJ as it stood when that frame was taken
+let replayShownP = null;       // ...and how far along the reaction had got
 
 function energyBodies() { return replayShown || world.bodies; }
 
@@ -7044,6 +7045,29 @@ let graphSmooth = 0.35;
 //
 // One consequence worth knowing: off zero, the motion and fields lines no
 // longer sum to 1. The measured pair still does, and the bars still show it.
+// WHAT THE BARRIER IS DRAWN AT.
+//
+// The hump is what the BONDS cost — how far energy in fields climbs from the
+// reactants to every atom free. What a reaction actually has to clear is that
+// lowered by whatever cheaper route it has, and `reactionActivation()` is that
+// number and nothing else. So the drawn bar is the hump in proportion to it:
+// full height for a reaction taking the plain road, and a third of it for one
+// that is not.
+//
+// THE CATALYST IS NEVER NAMED ON SCREEN. What there is to notice is that one
+// reaction goes at a temperature its bonds say it should not; what is doing
+// that is the next question, and not one this panel answers.
+//
+// It is also what makes the drawing agree with the world. Measured, hydrazine's
+// bare hump is 5,181 against 3,603 of motion at MED — the bar uncleared while
+// the reaction plainly runs. Lowered, it is 1,781, cleared at MED and not at
+// LOW, which is exactly when it goes.
+const ACTIVATION_UNCATALYSED = 1.6;   // what hydrogen and methane both ship at
+function drawnBarrierKJ() {
+  return (curveFreeKJ - curveReactKJ) *
+         (reactionActivation() / ACTIVATION_UNCATALYSED);
+}
+
 let graphFieldsStart = 0;     // where the fields line begins, +/- of the chart
 let graphFieldsDelta = 0;     // how much it has moved by the far end
 
@@ -7707,6 +7731,7 @@ function replayFrameOf() {
     // The run's total as it stood on this frame, so the bars can be read off
     // the clip without consulting a `totalKJ` that has moved since.
     total: totalKJ,
+    p: reactionProgress(),
     bodies: world.bodies.map(b => {
       const c = Object.assign({}, b);
       c.atoms = b.atoms.map(a => Object.assign({}, a));
@@ -7826,6 +7851,7 @@ function forgetReplay() {
   replay.partners = null;
   replayCam = null;
   replayShown = null;
+  replayShownP = null;
   if (typeof syncReplayBtn === 'function') syncReplayBtn();
 }
 
@@ -7835,6 +7861,7 @@ function stopReplay() {
   replay.reel = false;
   replayCam = null;
   replayShown = null;          // the bars go back to the live world
+  replayShownP = null;
 
   replay.holdUntil = replay.t + replayCooldown;
   syncReplayBtn();
@@ -7970,6 +7997,9 @@ function stepReplay(dtWall) {
   replayShownTotal = (b !== a && b.total != null && a.total != null)
     ? a.total + (b.total - a.total) * u
     : (a.total != null ? a.total : totalKJ);
+  // Structural, like the bonds it is counted from, so it steps with the clip
+  // rather than sliding between two frames that describe different molecules.
+  replayShownP = a.p != null ? a.p : progressNow;
 
   // Recomputed each frame but from the SAME point, so the shot is still and
   // the clamp still answers to the zoom slider while a clip is looping.
@@ -8011,6 +8041,10 @@ function storyFrameNow() {
   return {
     t: story.t,
     total: totalKJ,
+    // Recorded, not recomputed: reactionProgress() reads globals that have
+    // since moved on — `recombLatched` is true now and was false then, which
+    // would rescale the whole left half of the axis under a scrubbed frame.
+    p: reactionProgress(),
     bodies: world.bodies.map(b => {
       const c = Object.assign({}, b);
       c.atoms = b.atoms.map(a => Object.assign({}, a));
@@ -8025,7 +8059,7 @@ function storyReset() {
   story.recording = false; story.done = false;
   story.firstBreak = null; story.complete = null;
   story.scrub = false; story.playing = false; story.idx = 0;
-  replayShown = null;
+  replayShown = null; replayShownP = null;
   if (typeof syncScrub === 'function') syncScrub();
 }
 
@@ -8079,6 +8113,7 @@ function storyShow(i) {
   world.bodies = f.bodies;
   replayShown = f.bodies;
   replayShownTotal = f.total;
+  replayShownP = f.p != null ? f.p : progressNow;
   drawWorld();
   world.bodies = live;
 }
@@ -8094,6 +8129,7 @@ function storyLive() {
   story.scrub = false;
   story.playing = false;
   replayShown = null;
+  replayShownP = null;
   syncScrub();
 }
 
@@ -8447,7 +8483,7 @@ function drawEnergyGraph() {
   // running motion axis uses has no business here — subtracting it from one of
   // the two and not the other compared a shifted quantity with an unshifted one
   // and put combustion's flat line above its bar at LOW, where nothing happens.
-  const needKJ = curveFreeKJ - curveReactKJ;
+  const needKJ = drawnBarrierKJ();
   const nowKJ  = curveMotionKJ(0);
   const coldHi = Math.max(1, Math.max(needKJ, nowKJ) * 1.18);
   const pyCold = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, kj / coldHi)));
@@ -8518,7 +8554,12 @@ function drawEnergyGraph() {
   // graph that moves, and it has to be unmistakable. It goes BACKWARDS when a
   // product is knocked apart again, which it could not do while the line was a
   // record of the furthest the run had been.
-  const mx = px(progressNow);
+  // THE MARKER FOLLOWS WHATEVER IS ON SCREEN. Scrubbing or replaying shows a
+  // recorded frame, and the dashed line has to walk the axis with it — left
+  // reading `progressNow` it stood still at the live value while the world
+  // behind it ran backwards and forwards.
+  const pShown = replayShownP != null ? replayShownP : progressNow;
+  const mx = px(pShown);
   graphCtx.save();
   graphCtx.setLineDash([4, 4]);
   graphCtx.strokeStyle = LIGHT ? 'rgba(0,0,0,0.65)' : 'rgba(210,240,255,0.75)';
@@ -8537,7 +8578,7 @@ function drawEnergyGraph() {
   // bug rather than as the "the world has departed from the diagram" the
   // markers exist to show.
   for (const [y, col, glow] of [
-    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(progressNow), fieldsCol, fieldsCol],
+    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
     [pyM(motionKJ() - motionZeroKJ()), motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
