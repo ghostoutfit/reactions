@@ -196,6 +196,7 @@
     width: 86px;
     padding: 3px 0 4px;
     line-height: 1;
+    touch-action: none;     /* a press can become a drag into the scene */
   }
   .btn.sb-add .sb-thumb {
     width: 82px;
@@ -920,7 +921,7 @@
              equal width, so switching never resizes the group or shifts the
              counters under it. -->
         <div id="tempGroup" style="display:flex;flex-direction:column;gap:4px;align-items:stretch;">
-          <span style="font-size:9px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.5;text-align:center;">Temp</span>
+          <span style="font-size:11px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.7;text-align:center;">Temperature</span>
           <div style="display:flex;gap:4px;">
             <button class="awheel-item temp-btn active" data-temp="low" style="flex:1 1 0;min-width:0;">LOW</button>
             <button class="awheel-item temp-btn" data-temp="med" style="flex:1 1 0;min-width:0;">MED</button>
@@ -937,16 +938,16 @@
         <div id="amountGroup" style="display:flex;flex-direction:column;gap:2px;align-items:stretch;width:100%;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:baseline;">
             <span style="font-size:9px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.5;">Amount</span>
-            <span id="amountVal" style="font-size:10px;font-weight:700;color:var(--accent1);min-width:18px;text-align:right;">&times;7</span>
+            <span id="amountVal" style="font-size:14px;font-weight:700;color:var(--accent1);min-width:24px;text-align:right;">&times;7</span>
           </div>
           <input type="range" id="amountSlider" min="1" max="8" step="1" value="7" style="width:100%;min-width:0;">
         </div>
         <div id="speciesCounters" style="display:flex;gap:5px;justify-content:center;">
-          <div style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;padding:3px 5px;text-align:center;font-size:11px;color:var(--text-dim);line-height:1.5;white-space:nowrap;">
-            <span id="sp1Count" style="font-size:9px;letter-spacing:0.05em;opacity:0.6;">&times;2&nbsp;</span><span id="sp1Formula" style="color:var(--accent1);font-weight:700">H&#8322;</span>
+          <div style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;padding:3px 5px;text-align:center;font-size:11px;color:var(--text-dim);line-height:1.15;white-space:nowrap;">
+            <span id="sp1Count" style="font-size:13px;font-weight:700;opacity:0.85;">&times;2&nbsp;</span><span id="sp1Formula" style="color:var(--accent1);font-weight:700">H&#8322;</span>
           </div>
-          <div id="sp2Slot" style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;padding:3px 5px;text-align:center;font-size:11px;color:var(--text-dim);line-height:1.5;white-space:nowrap;">
-            <span id="sp2Count" style="font-size:9px;letter-spacing:0.05em;opacity:0.6;">&times;0&nbsp;</span><span id="sp2Formula" style="color:var(--accent1);font-weight:700">H&#8322;</span>
+          <div id="sp2Slot" style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;padding:3px 5px;text-align:center;font-size:11px;color:var(--text-dim);line-height:1.15;white-space:nowrap;">
+            <span id="sp2Count" style="font-size:13px;font-weight:700;opacity:0.85;">&times;0&nbsp;</span><span id="sp2Formula" style="color:var(--accent1);font-weight:700">H&#8322;</span>
           </div>
         </div>
       </div>
@@ -1018,7 +1019,7 @@
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;justify-content:center;padding:8px 0;min-width:150px;">
         <span style="font-size:9px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.5;">Separation</span>
-        <span id="bondSep" style="font-size:16px;font-weight:700;color:var(--accent1);">1.00&times; bond length</span>
+        <span id="bondSep" style="font-size:16px;font-weight:700;color:var(--accent1);">1.0&times; bond length</span>
       </div>
       <button id="bondReset" class="btn" style="align-self:center;">Reset</button>
     </div>
@@ -1060,14 +1061,16 @@
         <button id="sbAddCO2" class="btn sb-add" title="Add a CO2">
           <canvas class="sb-thumb"></canvas><span>CO&#8322;</span>
         </button>
-        <button id="sbAddNH3" class="btn sb-add" title="Add an NH3">
-          <canvas class="sb-thumb"></canvas><span>NH&#8323;</span>
-        </button>
         <button id="sbAddN2H4" class="btn sb-add" title="Add an N2H4">
           <canvas class="sb-thumb"></canvas><span>N&#8322;H&#8324;</span>
         </button>
+        <button id="sbAddNH3" class="btn sb-add" title="Add an NH3">
+          <canvas class="sb-thumb"></canvas><span>NH&#8323;</span>
+        </button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:5px;justify-content:center;padding:8px 0;min-width:120px;">
+      <!-- Sized for "nothing yet", the widest count it shows, so Clear sits
+           right beside it and does not move as atoms are added. -->
+      <div style="display:flex;flex-direction:column;gap:5px;justify-content:center;padding:8px 0;min-width:84px;">
         <span style="font-size:9px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.5;">In the scene</span>
         <span id="sbCount" style="font-size:14px;font-weight:700;color:var(--accent1);">nothing yet</span>
       </div>
@@ -1076,22 +1079,20 @@
 
     <div class="ctrl-box-blue" style="align-items:stretch;">
       <span class="ctrl-box-label ctrl-box-label-blue">TOTAL ENERGY IN FIELDS</span>
-      <div style="display:flex;flex-direction:column;gap:5px;justify-content:center;padding:8px 0;min-width:210px;">
-        <span id="sbEnergy" style="font-size:22px;font-weight:700;color:#c46cff;text-shadow:0 0 10px rgba(196,108,255,0.7);">0 kJ/mol</span>
-        <span id="sbEnergyNote" style="font-size:11px;opacity:0.6;">500 per free atom, less what each bond holds</span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:3px;justify-content:center;padding:8px 10px;min-width:150px;">
-        <span id="sbFormula" style="font-size:12px;opacity:0.75;">&mdash;</span>
-        <span id="sbBreakdown" style="font-size:10px;opacity:0.5;line-height:1.5;">&mdash;</span>
+      <!-- The unit sits under the number, so the column is only as wide as five
+           digits and the note beside it gets the room. -->
+      <div style="display:flex;flex-direction:column;gap:2px;justify-content:center;align-items:center;padding:8px 0;min-width:80px;">
+        <span id="sbEnergy" style="font-size:22px;font-weight:700;color:#c46cff;text-shadow:0 0 10px rgba(196,108,255,0.7);">0</span>
+        <span style="font-size:12px;font-weight:700;color:#c46cff;opacity:0.8;">kJ/mol</span>
       </div>
       <!-- The readout counts every free atom's 500 whether or not anything is
            drawn for it; this is the switch that makes the picture say it too. -->
       <div style="display:flex;flex-direction:column;gap:3px;justify-content:center;padding:8px 0;min-width:186px;">
         <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;">
           <input type="checkbox" id="sbFreeFields" style="margin:0;accent-color:#c46cff;">
-          <span>Show energy in unbonded atoms</span>
+          <span>Show all energy between atoms with unpaired electrons</span>
         </label>
-        <span id="sbFreeFieldsNote" style="font-size:10px;opacity:0.5;line-height:1.4;"></span>
+        <span style="font-size:10px;opacity:0.55;line-height:1.4;max-width:324px;">Energy is stored between faraway atoms even when they are not interacting. &ldquo;Unpaired electron&rdquo; refers to atoms that could still form a bond because the valence shell is not full.</span>
       </div>
     </div>
   </div>
@@ -9226,8 +9227,8 @@ function barChartSpec() {
     return {
       bars: [fieldsBar(n ? sbTotalEnergy() : 0)],
       max: Math.max(1, n * SB_FREE_ATOM),
-      title: n ? 'All free ' + fmtKJ(n * SB_FREE_ATOM) : 'Nothing in the scene',
-      note: n ? n + ' free atoms × ' + SB_FREE_ATOM + ' is the top of the scale' : '',
+      title: n ? '' : 'Nothing in the scene',
+      note: '',
       noData: n === 0,
     };
   }
@@ -11803,7 +11804,7 @@ function updateBondReadout() {
   const full = bondTabD();
   const sepEl = document.getElementById('bondSep');
   const valEl = document.getElementById('bondEnergyVal');
-  if (sepEl) sepEl.textContent = (bondTab.sep / bondTab.r0).toFixed(2) + '\u00d7 bond length';
+  if (sepEl) sepEl.textContent = (bondTab.sep / bondTab.r0).toFixed(1) + '\u00d7 bond length';
   if (valEl) valEl.textContent = Math.round(bondShownFor(full, work)) + ' kJ/mol';
 }
 
@@ -12146,16 +12147,70 @@ function sbRebuildBonds() {
     }
   }
   cand.sort((a, b) => b.gain - a.gain);
+  const pool = cand.filter(c => c.gain > 0.5);     // nothing less is a bond
+  const picked = sbBestBondSet(pool, A.map(a => sbValence(a.el)));
   sandbox.bonds = [];
-  for (const c of cand) {
-    if (c.gain <= 0.5) continue;          // nothing worth calling a bond
-    if (used[c.i] + c.order > sbValence(A[c.i].el)) continue;
-    if (used[c.k] + c.order > sbValence(A[c.k].el)) continue;
+  for (const c of picked) {
     used[c.i] += c.order; used[c.k] += c.order;
     sandbox.bonds.push({ i: c.i, k: c.k, r0: c.r0, D: c.D, order: c.order,
       work: c.work, contact: sbContact(c.r, c.r0) });
   }
   sbPromoteBonds(used);
+}
+
+// THE BEST SET OF BONDS, NOT THE BEST BOND FIRST. Taking the strongest pair
+// and then whatever still fits is right almost always, and wrong exactly where
+// it matters: an H–H (436) beats an N–H (391), so an H brought back to a
+// half-built hydrazine pulled the other H off its nitrogen to make H2 — 436 —
+// when putting both on the nitrogen was worth 782. N2H4 could never be put back
+// together.
+//
+// So the greedy set is only the start. Each pair it left out is then tried:
+// make room by dropping the weakest bond on each end that is full, add the
+// pair, refill greedily, and keep the result if the total went up. Repeat
+// until nothing improves. That is what still lets an O dropped on an H2 make
+// water (926 against 436), and what stops a third H beside a finished water
+// from taking it apart (899 against 926).
+function sbBestBondSet(pool, cap) {
+  const fill = (set, used) => {
+    for (const c of pool) {
+      if (set.has(c)) continue;
+      if (used[c.i] + c.order > cap[c.i] || used[c.k] + c.order > cap[c.k]) continue;
+      set.add(c); used[c.i] += c.order; used[c.k] += c.order;
+    }
+  };
+  const usage = set => {
+    const u = cap.map(() => 0);
+    for (const c of set) { u[c.i] += c.order; u[c.k] += c.order; }
+    return u;
+  };
+  const total = set => { let t = 0; for (const c of set) t += c.gain; return t; };
+  let best = new Set();
+  fill(best, usage(best));
+  let bestT = total(best);
+  for (let pass = 0; pass < 8; pass++) {
+    let improved = false;
+    for (const c of pool) {
+      if (best.has(c)) continue;
+      const trial = new Set(best);
+      const u = usage(trial);
+      for (const end of [c.i, c.k]) {
+        while (u[end] + c.order > cap[end]) {
+          let weak = null;
+          for (const b of trial) if ((b.i === end || b.k === end) && (!weak || b.gain < weak.gain)) weak = b;
+          if (!weak) break;
+          trial.delete(weak); u[weak.i] -= weak.order; u[weak.k] -= weak.order;
+        }
+      }
+      if (u[c.i] + c.order > cap[c.i] || u[c.k] + c.order > cap[c.k]) continue;
+      trial.add(c); u[c.i] += c.order; u[c.k] += c.order;
+      fill(trial, u);
+      const t = total(trial);
+      if (t > bestT + 1e-6) { best = trial; bestT = t; improved = true; }
+    }
+    if (!improved) break;
+  }
+  return pool.filter(c => best.has(c));      // strongest first, as before
 }
 
 // PROMOTION. The skeleton above is built from element pairs, which cannot say
@@ -12208,7 +12263,7 @@ function sbTotalEnergy() {
   return e;
 }
 
-// ── SHOW ENERGY IN UNBONDED ATOMS ───────────────────────────────────────────
+// ── SHOW ENERGY BETWEEN UNPAIRED ELECTRONS──────────────────────────────────────────
 // The readout has always counted SB_FREE_ATOM for every atom in the scene,
 // bonded or not, and the picture has only ever drawn the bonds. So a screen of
 // loose atoms read "6,000 kJ/mol" over an empty black field, which is the one
@@ -12277,16 +12332,24 @@ function sbFreeScale() {
 
 function sbFreeFieldSegs() {
   const A = sandbox.atoms;
-  const bonded = new Array(A.length).fill(false);
-  for (const b of sandbox.bonds) { bonded[b.i] = true; bonded[b.k] = true; }
-  const free = [];
-  for (let i = 0; i < A.length; i++) if (!bonded[i]) free.push(i);
-  if (free.length < 2) return [];          // nothing to be apart FROM
+  // UNPAIRED ELECTRONS, NOT JUST LOOSE ATOMS. An atom counts if it holds fewer bonds
+  // than it can (VALENCE_SLOTS): a lone H or O, but also the O of an OH or the
+  // C of a CH3, whose missing partner is out there somewhere storing the same
+  // energy a loose atom is. Pairs within one molecule are skipped — whatever
+  // is between them is the molecule's own bonds, already drawn.
+  const used = new Array(A.length).fill(0);
+  for (const b of sandbox.bonds) { const o = b.order || 1; used[b.i] += o; used[b.k] += o; }
+  const molOf = new Array(A.length).fill(-1);
+  sbMolecules().forEach((m, n) => m.idx.forEach(i => { molOf[i] = n; }));
+  const open = [];
+  for (let i = 0; i < A.length; i++) if (used[i] < sbValence(A[i].el)) open.push(i);
+  if (open.length < 2) return [];          // nothing to be apart FROM
 
   const segs = [];
-  for (let a = 0; a < free.length; a++) {
-    for (let b = a + 1; b < free.length; b++) {
-      const i = free[a], k = free[b];
+  for (let a = 0; a < open.length; a++) {
+    for (let b = a + 1; b < open.length; b++) {
+      const i = open[a], k = open[b];
+      if (molOf[i] === molOf[k]) continue;
       segs.push({
         x1: A[i].x, y1: A[i].y, x2: A[k].x, y2: A[k].y,
         // The top of the ramp. `bondShownMag` of the deepest well is 1 by
@@ -12321,11 +12384,6 @@ function sbMolecules() {
   return out;
 }
 
-function sbFormula(mol) {
-  const c = {};
-  for (const i of mol.idx) { const el = sandbox.atoms[i].el; c[el] = (c[el] || 0) + 1; }
-  return formulaOf(Object.entries(c).flatMap(([el, n]) => Array(n).fill(el)));
-}
 
 // Snap a molecule into the shape it actually has. The centre is whichever atom
 // holds the most bonds; its neighbours go at the natural length, and two of
@@ -13190,6 +13248,22 @@ function sbMove(ev) {
 }
 
 function sbUp(ev) {
+  // Dragged out of an ADD button and let go anywhere but the scene: the
+  // molecule goes back where it came from instead of landing on the edge.
+  if (sbFromButton) {
+    sbFromButton = false;
+    const held = sandbox.dragMol ? sandbox.dragMol.idx : [];
+    const p = ev ? sbPointer(ev) : null;
+    const inScene = p && p.x >= 0 && p.x <= sceneW() && p.y >= world.top && p.y <= canvas.height;
+    if (!inScene && held.length) {
+      sandbox.atoms.length -= held.length;      // they were pushed last
+      sandbox.dragMol = null;
+      canvas.style.cursor = '';
+      sbSnapAll();        // whatever it shoved on the way through settles back
+      sbUpdateReadout(); sbSyncAddButtons();
+      return;
+    }
+  }
   const pr = sandbox.press;
   const dragging = sandbox.drag >= 0 || !!sandbox.dragMol;
   // What the hand was holding, kept past the reset below so the drop can be
@@ -13272,49 +13346,57 @@ function sbUpdateReadout() {
   const n = sandbox.atoms.length;
   const eEl = document.getElementById('sbEnergy');
   const cEl = document.getElementById('sbCount');
-  const fEl = document.getElementById('sbFormula');
-  const bEl = document.getElementById('sbBreakdown');
   if (!eEl) return;
-  eEl.textContent = Math.round(sbTotalEnergy()) + ' kJ/mol';
+  eEl.textContent = Math.round(sbTotalEnergy());
   cEl.textContent = n ? n + (n === 1 ? ' atom' : ' atoms') : 'nothing yet';
-
-  const tally = {};
-  for (const m of sbMolecules()) {
-    const f = m.idx.length === 1 ? formulaOf([sandbox.atoms[m.idx[0]].el]) : sbFormula(m);
-    tally[f] = (tally[f] || 0) + 1;
-  }
-  const names = Object.entries(tally).map(([f, c]) => (c > 1 ? c + ' ' : '') + f);
-  fEl.textContent = names.length ? names.join('  +  ') : '\u2014';
-  bEl.textContent = n
-    ? n + ' x ' + SB_FREE_ATOM + ' = ' + (n * SB_FREE_ATOM) + ', less ' +
-      Math.round(n * SB_FREE_ATOM - sbTotalEnergy()) + ' held in ' +
-      sandbox.bonds.length + (sandbox.bonds.length === 1 ? ' bond' : ' bonds')
-    : '\u2014';
-
-  // The note counts the atoms the switch is actually about, so it answers
-  // "why has nothing changed?" on a scene that has no free atoms in it.
-  const nEl = document.getElementById('sbFreeFieldsNote');
-  if (nEl) {
-    const free = sbFreeCount();
-    nEl.textContent = !n ? ''
-      : !free ? 'every atom here is bonded'
-      : !sbFreeFields
-        ? free + (free === 1 ? ' atom is' : ' atoms are') + ' counted but not drawn'
-      : free === 1 ? 'one loose atom, with nothing to be apart from'
-      : free + ' loose atoms, every pair of them (' + (free * (free - 1) / 2) + ')';
-  }
 }
 
-function sbFreeCount() {
-  const bonded = new Set();
-  for (const b of sandbox.bonds) { bonded.add(b.i); bonded.add(b.k); }
-  return sandbox.atoms.length - bonded.size;
-}
 
+// DRAG OUT OF A BUTTON. A click still places the molecule wherever there is
+// room; press and drag instead and a new one comes out under the pointer and
+// rides it like any grabbed molecule, so it can be dropped exactly where you
+// want it. It only appears once the pointer has moved, so a click that wobbles
+// a pixel is still a click. Let go outside the scene and it is put back.
+const SB_BTN_DRAG = 6;             // px of travel before a press becomes a drag
+let sbBtnPress = null;             // { key, x, y } while a button is held
+let sbFromButton = false;          // the current drag came out of a button
+let sbEatClick = false;            // the drag's own click, which must not add one
 for (const [id, key] of SB_ADDABLE) {
   const b = document.getElementById(id);
-  if (b) b.addEventListener('click', () => sbSpawn(key));
+  if (!b) continue;
+  b.addEventListener('click', () => {
+    if (sbEatClick) { sbEatClick = false; return; }
+    sbSpawn(key);
+  });
+  b.addEventListener('pointerdown', ev => {
+    if (b.disabled || ev.button !== 0) return;
+    sbBtnPress = { key, x: ev.clientX, y: ev.clientY };
+  });
 }
+window.addEventListener('pointermove', ev => {
+  if (!sbBtnPress || !sandbox.on) return;
+  if (Math.hypot(ev.clientX - sbBtnPress.x, ev.clientY - sbBtnPress.y) < SB_BTN_DRAG) return;
+  const shape = sbShapeOf(sbBtnPress.key);
+  sbBtnPress = null;
+  if (!shape) return;
+  const p = sbPointer(ev);
+  const start = sandbox.atoms.length;
+  for (const a of shape) sandbox.atoms.push({ el: a.el, x: p.x + a.lx, y: p.y + a.ly });
+  const idx = shape.map((_, q) => start + q);
+  sandbox.dragMol = { idx, ox: shape.map(a => a.lx), oy: shape.map(a => a.ly) };
+  sandbox.press = null;
+  sbFromButton = true;
+  sbEatClick = true;
+  canvas.style.cursor = 'grabbing';
+  sbRebuildBonds();
+  sbUpdateReadout();
+});
+window.addEventListener('pointerup', () => {
+  sbBtnPress = null;
+  // A click only follows if the button was released over itself; clear the
+  // flag on the next tick so it cannot swallow a later, genuine click.
+  if (sbEatClick) setTimeout(() => { sbEatClick = false; }, 0);
+});
 document.getElementById('sbClear').addEventListener('click', () => {
   sandbox.atoms = []; sandbox.bonds = []; sandbox.spawnAt = 0;
   sbClearSel();

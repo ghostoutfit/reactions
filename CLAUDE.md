@@ -6220,6 +6220,37 @@ capped at 2.5× that. The "Show force arrows" checkbox in the blue box (now
 headed VISUALS) turns them off. The "free atoms sit at 1000; this well is N
 deep" notes were removed from the box and the bar chart.
 
+**Sandbox: "Show energy between unpaired electrons"** (was "unbonded atoms";
+briefly "open bonds", which is not a real chemistry term). A note under it
+explains that energy is stored between faraway atoms even when they are not
+interacting. The glow is
+drawn between every pair of atoms that hold fewer bonds than `VALENCE_SLOTS`
+allows and sit in different molecules — so a lone H or O, but also the O of an
+OH or the C of a CH3. Pairs inside one molecule are skipped. The sandbox
+toolbar lost its formula/breakdown column and the energy and checkbox notes, and
+the "In the scene" column is sized for "nothing yet" so Clear sits beside it.
+
+**Sandbox bonds: the best set, not the best bond first.** `sbRebuildBonds`
+used to hand out bonds strongest-first, so an H–H (436) beat an N–H (391) and an
+H brought back to a half-built hydrazine pulled the other H off its nitrogen to
+make H2 — N2H4 could never be rebuilt. `sbBestBondSet` starts from that greedy
+set and then tries each left-out pair (drop the weakest bond on each full end,
+add it, refill greedily), keeping any swap that raises the total. Tested by
+pulling one, two and all four H off a hydrazine with real mouse drags and
+putting them back on the nitrogens' open sides: all end as N2H4.
+
+**Sandbox: drag out of an ADD button.** Press and move 6 px and a new molecule
+appears under the pointer and rides it like any grabbed molecule; a plain click
+still places one wherever there is room. Let go outside the scene and it is
+removed (`sbFromButton`), and everything snaps back so nothing it shoved on the
+way stays stretched.
+
+**Sandbox readout:** the kJ/mol unit sits under the number so the note column
+has the room; checkbox reads "Show all energy between atoms with unpaired
+electrons". **Reactions:** "Temp" label reads "Temperature" at 11px; the ×N
+amount and species counts are 13-14px, with the counters' line height cut to
+1.15 so the toolbar stays 186 px.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was
