@@ -618,14 +618,30 @@
     gap: 4px;
     padding: 6px 0;
   }
+  /* THE READOUT IS EXACTLY AS WIDE AS THE BAR PANEL ABOVE IT, so the graph
+     beside it ends on the bar chart's left edge and the two verticals on this
+     screen are one line. The width comes from --bar-panel-w, written once from
+     BAR_PANEL_W, because two places holding the same number is two places to
+     change it and one of them will be missed. */
+  #energyReadout {
+    flex: 0 0 var(--bar-panel-w, 224px);
+    width: var(--bar-panel-w, 224px);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
   #energyBarButtons {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     height: 80px;
-    padding: 0 8px;
+    padding: 0 6px;
     flex-shrink: 0;
     margin-top: auto;
+    width: 100%;
   }
   #energyGraphBox {
     display: none;
@@ -688,9 +704,9 @@
        row beside it. Capped, the caption wraps to two lines and the graph gets
        the difference. (The toggle was never the culprit: at flex: 1 it was
        being squeezed to 56 px inside that column.) */
-    max-width: 300px;
-    padding: 8px 12px;
-    font-size: 22px;
+    max-width: 100%;
+    padding: 8px 6px;
+    font-size: 20px;
     font-weight: 700;
     line-height: 1;
   }
@@ -1130,7 +1146,9 @@
       <div id="energyBarButtons">
         <button id="replayBtn" class="btn">REPLAY<br>AGAIN</button>
         <button id="energyGraphToggle" class="btn">HIDE LINE<br>GRAPH</button>
-        <img src="images/logo-placeholder.png" alt="logo" style="height:60px;width:auto;opacity:0;display:block;border-radius:4px;flex-shrink:0;">
+        <!-- The invisible logo placeholder was removed with this column. At
+             opacity 0 it was ~103px of nothing, and in a 224px column it
+             pushed both buttons off their own centre. -->
       </div>
     </div>
   </div>
@@ -8596,8 +8614,35 @@ function drawEnergyGraph() {
   // delivers, and at 1.2 hydrazine's HIGH line reached 99.3% of the panel and
   // was one nudge from sitting flat on the ceiling.
   const axisTop = Math.max(1, Math.max(motionAtHigh, curveFreeKJ) * 1.35);
-  const pyOne = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, kj / axisTop)));
+  // NOT CLAMPED. It used to pin anything outside the panel to the edge, and a
+  // pinned curve is a FLATTENED one: wherever the motion dip went below the
+  // floor it was drawn shallower than the hump it is supposed to mirror.
+  // Measured before this, drawn hump against drawn dip — methane at MED 52.8
+  // against 32.9, hydrazine at its own MED 36.6 against 31.3, and every LOW
+  // 25.9-51.7 against a floored 8.2. The arithmetic was symmetric the whole
+  // time; the drawing was not, and the drawing is what anyone sees.
+  //
+  // A curve that does not fit is SLID until it does — see fitShift — because
+  // a translation is the one transform that changes the size of nothing.
+  const pyOne = (kj) => TOP + gH * (1 - kj / axisTop);
   const pyF = pyOne, pyM = pyOne;
+
+  // SLIDE A LINE INTO THE PANEL, NEVER SQUASH IT. The shared kJ-per-pixel is
+  // what makes the hump and the dip the same size on screen, so nothing here
+  // may rescale: this returns the smallest vertical shift that brings a
+  // polyline inside the band, and 0 when it is already there.
+  //
+  // A curve TALLER than the panel cannot be fitted by sliding, so it is
+  // centred and allowed to run over the edges. Both lines are mirrors, so they
+  // overflow by the same amount and what is on screen is still symmetric.
+  const fitShift = (pts) => {
+    let lo = Infinity, hi = -Infinity;
+    for (const pt of pts) { lo = Math.min(lo, pt.y); hi = Math.max(hi, pt.y); }
+    if (hi - lo > gH) return (TOP + TOP + gH) / 2 - (lo + hi) / 2;
+    if (lo < TOP)      return TOP - lo;
+    if (hi > TOP + gH) return TOP + gH - hi;
+    return 0;
+  };
 
   // THROUGH THE THREE ANCHORS, ON A SPLINE — the same curve, drawn the same
   // way, as the one an atom's own graph draws. Sampling the piecewise-linear
@@ -8689,6 +8734,14 @@ function drawEnergyGraph() {
     pt.y -= gH * (motionDrawStart - fieldsDropOffset(atP[n]));
   });
 
+  // ...and then each line is slid into the panel if it needs it. The ACTIVATION
+  // BAR takes motion's shift, because it is drawn on motion's scale and the
+  // reading is whether that line clears it — move one without the other and the
+  // comparison is about nothing.
+  const fShift = fitShift(fieldsPts), mShift = fitShift(motionPts);
+  fieldsPts.forEach(pt => { pt.y += fShift; });
+  motionPts.forEach(pt => { pt.y += mShift; });
+
   const stroke = (pts, col, glow, lw, blur, alpha) => {
     graphCtx.save();
     graphCtx.globalAlpha = alpha;
@@ -8712,7 +8765,7 @@ function drawEnergyGraph() {
   // as a threshold on the REACTION rather than on this world's motion, which is
   // the one thing it is not.
   {
-    const yAct = pyOne(needKJ);
+    const yAct = pyOne(needKJ) + mShift;
     graphCtx.save();
     graphCtx.setLineDash([3, 3]);
     graphCtx.strokeStyle = motionCol;
@@ -8773,9 +8826,10 @@ function drawEnergyGraph() {
   // bug rather than as the "the world has departed from the diagram" the
   // markers exist to show.
   for (const [y, col, glow] of [
-    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
-    [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
-                  - gH * (motionDrawStart - fieldsDropOffset(pShown)),
+    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown) + fShift,
+     fieldsCol, fieldsCol],
+    [(cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
+                   - gH * (motionDrawStart - fieldsDropOffset(pShown))) + mShift,
      motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
@@ -9031,6 +9085,9 @@ function syncBarPanel() {
   panel.style.top    = tbH + 'px';
   panel.style.bottom = sbH + 'px';
   panel.style.width  = BAR_PANEL_W + 'px';
+  // The energy bar's readout column is pinned to this same width, so the line
+  // graph beside it ends exactly on the bar chart's left edge.
+  document.documentElement.style.setProperty('--bar-panel-w', BAR_PANEL_W + 'px');
   barChartCanvas.width  = BAR_PANEL_W;
   barChartCanvas.height = Math.max(1, window.innerHeight - tbH - sbH);
 }
