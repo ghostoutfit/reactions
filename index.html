@@ -7043,8 +7043,12 @@ let graphSmooth = 0.35;
 // untouched sim draws exactly what it drew before these existed — a dial whose
 // default is not a no-op is a silent change to every screenshot ever taken.
 //
-// One consequence worth knowing: off zero, the motion and fields lines no
-// longer sum to 1. The measured pair still does, and the bars still show it.
+// THE MOTION LINE TAKES THE SAME OFFSET UPSIDE DOWN, so the drawn pair still
+// sums to the constant total however far these are turned — see where they are
+// applied in drawEnergyGraph. They used to move the fields line alone, and off
+// zero the two lines stopped summing to 1; a dial that quietly breaks the one
+// claim the panel makes is not a dial worth having. The cold stub is the one
+// line left out, because its whole reading is whether it clears the bar.
 // WHAT THE BARRIER IS DRAWN AT.
 //
 // The hump is what the BONDS cost — how far energy in fields climbs from the
@@ -7088,9 +7092,17 @@ let graphFieldsDelta = 0;     // how much it has moved by the far end
 // which takes the drop to about 9% — plainly visible, and still plainly less
 // than water's 15%, so the ORDERING survives. The bars, the percentages and
 // every number in the audit are untouched; this moves pixels on one line.
+// THE DIFFERENCE IS MOVED AT THE PRODUCT END, NOT AS A TILT OF THE WHOLE LINE.
+//
+// It used to ramp from the first point, `p * delta`, which moves the PEAK by
+// half of whatever it moves the products by — and the peak is the activation
+// energy, which is also the motion dip and also the dotted bar. Setting the
+// drop would quietly have changed the hump out from under the three readings
+// that have to stay equal. Held off until the midpoint, the dial does exactly
+// one thing: how far the products sit below the reactants.
 function fieldsDrawOffset(p) {
   const tilt = currentReaction().graphTilt || 0;
-  return graphFieldsStart + p * (graphFieldsDelta + tilt);
+  return graphFieldsStart + (graphFieldsDelta + tilt) * Math.max(0, (p - 0.5) * 2);
 }
 const SMOOTH_MAX_PASSES = 20;
 const SMOOTH_W = 0.5;
@@ -8592,9 +8604,20 @@ function drawEnergyGraph() {
   const motionPts = cold
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
     : build(motionDrawnKJ, pyOne);
-  // The graph's own offset and tilt on the fields line — see graphFieldsStart.
+  // The graph's own offset and tilt — see graphFieldsStart.
+  //
+  // MOTION TAKES THE SAME OFFSET, UPSIDE DOWN. The total is a constant, so a
+  // kJ added to the drawn fields is a kJ taken off the drawn motion; moving one
+  // line and not the other would draw a pair that no longer sums to the total,
+  // which is the one claim the panel exists to make. So the dials move the two
+  // ends of the fields curve and the mirror comes with them for free.
+  //
+  // The COLD STUB is deliberately left out of it. That line's whole reading is
+  // whether it clears the dotted bar, and a dial that slid it up or down would
+  // be setting the answer to the question the picture is asking.
   const atP = [0, 0, 0.5, 1, 1];
   fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
+  if (!cold) motionPts.forEach((pt, n) => { pt.y += gH * fieldsDrawOffset(atP[n]); });
 
   const stroke = (pts, col, glow, lw, blur, alpha) => {
     graphCtx.save();
@@ -8681,7 +8704,8 @@ function drawEnergyGraph() {
   // markers exist to show.
   for (const [y, col, glow] of [
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
-    [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ())), motionCol, motionGlow]]) {
+    [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
+                  + gH * fieldsDrawOffset(pShown), motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
     graphCtx.shadowColor = glow;
@@ -9470,6 +9494,7 @@ replayOnBox.addEventListener('change', () => {
     '</label>' +
     row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, CURVE_GAIN, '#00e5ff') +
     row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
+    row('devGFDelta', 'Fields start → end', -1, 1, 0.01, graphFieldsDelta, '#00e5ff') +
     // ── ACTIVE ────────────────────────────────────────────
     // THE WORKING SET, not a favourites list. The panel is over a thousand
     // pixels tall and most of it is tuning that was settled once and should
@@ -9713,14 +9738,9 @@ replayOnBox.addEventListener('change', () => {
     '<div style="font-size:9px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.4;margin-top:8px;">' +
       'Line graph</div>' +
     row('devGraphSmooth', 'Curve smoothing', 0, 1, 0.05, graphSmooth, '#00e5ff') +
-    // CURVE EXAGGERATION and FIELDS LINE STARTS are at the TOP of the panel,
-    // beside the full-curve switch they are dialled in against. They are not
-    // repeated here: one variable, one control.
-    row('devGFDelta', 'Fields line change', -1, 1, 0.01, graphFieldsDelta, '#00e5ff') +
-    '<div style="opacity:0.45;font-size:10px;">the GRAPH\u2019s fields line only ' +
-      '\u2014 a tilt added across the reaction. The bars, the ' +
-      'readouts and the audit keep reporting the measured truth. 0 draws ' +
-      'exactly the measured curve</div>' +
+    // The three curve dials are at the TOP of the panel, beside the full-curve
+    // switch they are judged against. They are not repeated here: one
+    // variable, one control.
     '<div style="opacity:0.45;font-size:10px;">Averages each landmark towards its ' +
       'neighbours. The two ends stay put.</div>' +
     '<div style="height:1px;background:rgba(255,255,255,0.12);margin:11px 0 2px;"></div>' +
@@ -9894,7 +9914,7 @@ replayOnBox.addEventListener('change', () => {
   bind('devGFStart', v => { graphFieldsStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGFDelta', v => { graphFieldsDelta = v; drawEnergyGraph(); }, false,
-       v => v === 0 ? 'flat' : (v > 0 ? '+' : '') + Math.round(v * 100) + '% by the end');
+       v => v === 0 ? 'measured' : (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGraphSmooth', v => graphSmooth = v, false,
        v => v > 0 ? Math.round(v * 100) + '%' : 'raw steps');
   bind('devRecombPull', v => recombPull  = v, false, v => Math.round(v) + ' px/s²');
