@@ -4529,9 +4529,11 @@ function updateReactantEase() {
 // REACTANTS ONLY, like the ease it sits beside: a product is not what the
 // activation energy is about, and an intermediate is not a reactant.
 //
-// It ships at 1 for water and combustion — their ladder is the dial's, measured
-// — and at 0.42 for the catalysed hydrazine, which is what puts it within reach
-// of MED where the other two need HIGH.
+// It ships at 2.4 for water and combustion — a bar at 3.17, set a quarter above
+// the hardest two hits MED can stack on one bond, so MED cannot start them — and
+// at 0.55 for the catalysed hydrazine, which is what puts it within reach of MED
+// where the other two need HIGH. See "The bar is set against the dose a hit
+// actually delivers" for where all three numbers come from.
 function reactionActivation() {
   const a = currentReaction().activation;
   return a == null ? 1 : a;
@@ -8858,19 +8860,25 @@ replayOnBox.addEventListener('change', () => {
       'burns, and how much room is left above and below its curve</div>' +
     row('devTakes', 'Reactant takes in',  0.05, 1, 0.05, reactantTakes,    '#ffd84d') +
     row('devPace',  'Judged by own pace', 0,    1, 0.05, reactantRelative, '#ffd84d') +
-    row('devActEnergy', 'Activation x', 0.2, 2.5, 0.01, 1, '#ffd84d') +
+    // Built from the live value, not a literal: the panel opens on whatever
+    // reaction is loaded, and setReaction only syncs this on a CHANGE -- so a
+    // hardcoded default was stale from the moment the shipped activation
+    // stopped being 1, which is exactly the lie syncActivationSlider exists to
+    // prevent.
+    row('devActEnergy', 'Activation x', 0.2, 2.5, 0.01, reactionActivation(), '#ffd84d') +
     '<div style="opacity:0.45;font-size:10px;">THIS REACTION\u2019S activation ' +
       'energy, as a multiple of the dial\u2019s own: what its reactants have to ' +
-      'take before a bond lets go. Water and combustion ship at 1 and need ' +
-      'HIGH; the catalysed hydrazine ships at 0.42 and goes at MED. It moves ' +
+      'take before a bond lets go. Water and combustion ship at 2.4 and need ' +
+      'HIGH; the catalysed hydrazine ships at 0.55 and goes at MED. It moves ' +
       'when, never what \u2014 the bars and the curve are untouched</div>' +
     '<div style="opacity:0.45;font-size:10px;">how hard a hit counts for a ' +
       'REACTANT. TAKES IN is the share of each hit its bond keeps \u2014 lower ' +
       'breaks slower. OWN PACE judges the hit against how fast that molecule ' +
       'normally moves: at 0 a High hit counts 9\u00d7 a Low one and everything ' +
       'breaks at once; turn it up and the three temperatures become three ' +
-      'rates. Neither moves the energy books. A reaction may override OWN ' +
-      'PACE \u2014 hydrazine does, at 0</div>' +
+      'rates. Neither moves the energy books. It ships at 0, because blocking ' +
+      'MED needs the full 2.25\u00d7 gap this gives; a reaction may still ' +
+      'override it, and none currently does</div>' +
     row('devRecombRange', 'Attractive reach', 1.2, 8, 0.1, recombRange, '#ffd84d') +
     '<div style="opacity:0.45;font-size:10px;">how far out two atoms that could ' +
       'bond start pulling on each other, in contact widths. Wider does not ' +
