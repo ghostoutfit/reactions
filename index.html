@@ -3043,6 +3043,7 @@ const REACTIONS = {
     // the ceiling; 2.5 is inside the 2.71 its own start height allows.
     curveGain: 2.5,
     fieldsDrop: -0.05,
+    motionStartAt: { high: -0.10 },   // HIGH only; LOW and MED take the default
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
@@ -3795,6 +3796,7 @@ function setTemperature(level) {
   tempTarget = TEMP_LEVELS[level] || 1;
   document.querySelectorAll('.temp-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.temp === level));
+  syncCurveGainSlider();   // the motion placement is per temperature
   logAction('Temperature: ' + level);
 }
 
@@ -7192,6 +7194,19 @@ let graphFieldsStart = 0.25;  // where the fields line begins, +/- of the chart
 let graphFieldsDelta = -0.10; // how much it has moved by the far end
 let motionDrawStart  = 0;     // the MOTION line's own placement, independent
 
+// ...AND A REACTION MAY PLACE IT PER TEMPERATURE. This is the one dial that
+// needs that, because it is the only one whose line MOVES with the heat: the
+// fields curve is the same shape at every temperature, while the KE line
+// climbs through the frame, so where it needs nudging is a question with a
+// different answer at LOW than at HIGH. `motionStartAt: { high: -0.10 }` is
+// read by the BUTTON, not by `tempCurrent`, so it takes effect on the press
+// rather than drifting in over the ramp.
+function reactionMotionStart() {
+  const m = currentReaction().motionStartAt;
+  const v = m && m[tempLevel];
+  return v == null ? motionDrawStart : v;
+}
+
 // A REACTION MAY ADD A TILT OF ITS OWN, on top of the two dials.
 //
 // This exists for hydrazine and the reason is worth stating plainly, because it
@@ -8865,7 +8880,7 @@ function drawEnergyGraph() {
   const atP = [0, 0, 0.5, 1, 1];
   fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
   if (!cold) motionPts.forEach((pt, n) => {
-    pt.y -= gH * (motionDrawStart - fieldsDropOffset(atP[n]));
+    pt.y -= gH * (reactionMotionStart() - fieldsDropOffset(atP[n]));
   });
 
 
@@ -8959,7 +8974,7 @@ function drawEnergyGraph() {
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown),
      fieldsCol, fieldsCol],
     [cold ? yM0 : pyOne(drawnTotalKJ() - drawnFromMeasured(fieldsKJ()))
-                  - gH * (motionDrawStart - fieldsDropOffset(pShown)),
+                  - gH * (reactionMotionStart() - fieldsDropOffset(pShown)),
      motionCol, motionGlow]]) {
     graphCtx.save();
     clipToBand();
@@ -9307,6 +9322,13 @@ function syncCurveGainSlider() {
   if (ds) ds.value = d;
   if (dv) dv.textContent = d === 0 ? 'measured'
                          : (d > 0 ? '+' : '') + Math.round(d * 100) + '% of chart';
+  // The motion placement is per reaction AND per temperature, so this runs on
+  // a temperature press too — see setTemperature.
+  const ms = document.getElementById('devGMStart');
+  const mv = document.getElementById('devGMStartVal');
+  const m = reactionMotionStart();
+  if (ms) ms.value = m;
+  if (mv) mv.textContent = (m > 0 ? '+' : '') + Math.round(m * 100) + '% of chart';
 }
 
 // The dev panel's composition dials, put back in step with `composition`. The
@@ -9793,7 +9815,7 @@ replayOnBox.addEventListener('change', () => {
     row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, reactionCurveGain(), '#00e5ff') +
     row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
     row('devGFDelta', 'Fields start → end', -1, 1, 0.01, reactionFieldsDrop(), '#00e5ff') +
-    row('devGMStart', 'Motion line starts', -0.5, 0.5, 0.01, motionDrawStart, '#ff3a6e') +
+    row('devGMStart', 'Motion line starts', -0.5, 0.5, 0.01, reactionMotionStart(), '#ff3a6e') +
     // ── ACTIVE ────────────────────────────────────────────
     // THE WORKING SET, not a favourites list. The panel is over a thousand
     // pixels tall and most of it is tuning that was settled once and should
@@ -10203,7 +10225,11 @@ replayOnBox.addEventListener('change', () => {
        v => v.toFixed(2) + '\u00d7');
   bind('devGFStart', v => { graphFieldsStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
-  bind('devGMStart', v => { motionDrawStart = v; drawEnergyGraph(); }, false,
+  bind('devGMStart', v => {
+    const r = currentReaction();
+    (r.motionStartAt || (r.motionStartAt = {}))[tempLevel] = v;
+    drawEnergyGraph();
+  }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGFDelta', v => { currentReaction().fieldsDrop = v; drawEnergyGraph(); }, false,
        v => v === 0 ? 'measured' : (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
