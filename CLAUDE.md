@@ -4918,7 +4918,49 @@ where it started. At a start of 0.35 that ran off the bottom of the panel at
 panel rather than 0.51 — and the motion dip shrinks with it, since the dip is
 the hump.
 
-### A cold world draws a flat line
+### A cold world: fields keeps its curve, motion gets a stub and a bar
+
+The two lines say different things below the gate, so they are drawn differently.
+
+**Fields is always the whole curve.** What the reactants are worth, what it costs to
+pull them apart and what the products are worth are facts about the bonds, true at
+any temperature. The reaction diagram does not stop being the reaction's diagram
+because this world is not hot enough to walk along it. (Both lines used to go flat,
+which said the chemistry itself was somehow absent — see the superseded note below.)
+
+**Motion is a stub on the shelf.** Motion is what this world actually *has*, and a
+cold world is one state at one energy: there is no hump in it, because nothing climbs
+one. So it is drawn only across the flat reactant stretch and stops where the reaction
+would have begun.
+
+**And a dotted line for the bar it is not clearing.** Fixed, horizontal, running
+exactly as far as the stub — carried across the whole panel it read as a threshold on
+the *reaction* rather than on this world's motion, which is the one thing it is not.
+Its height is the motion this same world carries at the temperature the reaction
+starts at, so it is a property of the reaction and does not move when the temperature
+does. **The gap between the stub and the line is the activation energy.**
+
+**While cold the motion axis is fitted to those two readings, and starts at ZERO.**
+The running axis is fitted to the reaction's dip at the current temperature, and the
+motion needed is nine times this world's at LOW because energy goes as T² — measured,
+the activation line landed **three panel-heights above the top** and pinned to the
+ceiling, which says nothing. Cold, the only two things on that axis are the stub and
+the bar, so fitting to them is free and makes the comparison the point of the picture:
+
+| | stub sits at | activation line |
+| --- | --- | --- |
+| LOW | 9% of the panel | 85% |
+| MED | **38%** | 85% |
+
+So MED is visibly four times closer and still plainly under the line. Fields is
+untouched by any of this — it has an axis of its own.
+
+### A cold world draws a flat line — SUPERSEDED
+
+> Both lines going flat is replaced by the chapter above: fields keeps its full
+> curve and only motion is reduced to a stub. The reasoning below is kept because
+> the *test* for "can this world start" is unchanged, and is still what switches
+> between the two drawings — only what gets drawn on either side of it has moved.
 
 Below the temperature that can break a reactant bond, the diagram was a lie by
 anticipation: a hump the world is never going to climb, a product shelf it is

@@ -8296,20 +8296,51 @@ function drawEnergyGraph() {
   // rounds that corner because the last bonds to break and the first to form
   // overlap in time. The monotone spline rounds it without overshooting, so the
   // peak stays exactly at the middle and neither end moves.
-  // A cold world is one state at one energy — see reactionCanStart. Flat, and
-  // at the reactants' own height, which is where it genuinely is.
-  const cold = !reactionCanStart();
-  const build = (fn0, py) => {
-    const fn = cold ? (() => fn0(0)) : fn0;
-    return [
+  const build = (fn, py) => [
     { x: pxL,      y: py(fn(0))   },
     { x: px(0),    y: py(fn(0))   },
     { x: px(0.5),  y: py(fn(0.5)) },
     { x: px(1),    y: py(fn(1))   },
     { x: pxR,      y: py(fn(1))   },
-  ]; };
+  ];
+
+  // TOO COLD TO GO: THE TWO LINES SAY DIFFERENT THINGS, so they are drawn
+  // differently.
+  //
+  // FIELDS IS ALWAYS THE WHOLE CURVE. What the reactants are worth, what it
+  // costs to pull them apart and what the products are worth are facts about
+  // the bonds, true at any temperature — the reaction diagram does not stop
+  // being the reaction's diagram because this world is not hot enough to walk
+  // along it. (It used to go flat with motion, which said the chemistry itself
+  // was somehow absent.)
+  //
+  // MOTION IS A STUB ON THE SHELF. Motion is what this world actually has, and
+  // a cold world has one state at one energy — there is no hump in it, because
+  // nothing climbs one. So it is drawn only across the flat reactant stretch,
+  // and stops where the reaction would have begun.
+  const cold = !reactionCanStart();
+
   const fieldsPts = build(curveFieldsKJ, kj => pyF(kj - fieldsZeroKJ));
-  const motionPts = build(curveMotionKJ, kj => pyM(kj - motionZeroKJ()));
+
+  // WHILE COLD THE MOTION AXIS IS FITTED TO ITS OWN TWO READINGS, and it starts
+  // at ZERO. The running axis is fitted to the reaction's dip at the current
+  // temperature; the motion this world would need is nine times its own at LOW,
+  // because energy goes as T² — measured, the activation line landed THREE
+  // panel-heights above the top and pinned to the ceiling, which says nothing.
+  //
+  // Cold, the only two things on this axis are the stub and the bar it is not
+  // clearing, so fitting to them is free and makes the comparison the point of
+  // the picture: the stub climbs the panel as LOW → MED and is still visibly
+  // under the line. Fields is untouched — it has an axis of its own.
+  const needKJ = motionAtTemp(TEMP_LEVELS[reactionStartsAt()] || TEMP_HIGH) - motionZeroKJ();
+  const nowKJ  = curveMotionKJ(0) - motionZeroKJ();
+  const coldHi = Math.max(1, needKJ * 1.18);
+  const pyCold = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, kj / coldHi)));
+
+  const yM0 = cold ? pyCold(nowKJ) : pyM(curveMotionKJ(0) - motionZeroKJ());
+  const motionPts = cold
+    ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
+    : build(curveMotionKJ, kj => pyM(kj - motionZeroKJ()));
   // The graph's own offset and tilt on the fields line — see graphFieldsStart.
   if (graphFieldsStart || graphFieldsDelta) {
     const atP = [0, 0, 0.5, 1, 1];
@@ -8332,6 +8363,39 @@ function drawEnergyGraph() {
     graphCtx.stroke();
     graphCtx.restore();
   };
+  // THE BAR THIS WORLD IS NOT CLEARING. A fixed dotted line at the energy of
+  // motion the reaction needs — which is simply the motion this same world
+  // carries at the temperature the reaction starts at, so it is a property of
+  // the reaction and does not move when the temperature does. The stub sits
+  // under it, and the gap between the two IS the activation energy.
+  //
+  // It runs exactly as far as the stub. Carried across the whole panel it read
+  // as a threshold on the REACTION rather than on this world's motion, which is
+  // the one thing it is not.
+  if (cold) {
+    const yAct = pyCold(needKJ);
+    graphCtx.save();
+    graphCtx.setLineDash([3, 3]);
+    graphCtx.strokeStyle = motionCol;
+    graphCtx.globalAlpha = 0.75;
+    graphCtx.lineWidth = 1.5;
+    graphCtx.beginPath();
+    graphCtx.moveTo(pxL, yAct);
+    graphCtx.lineTo(px(0), yAct);
+    graphCtx.stroke();
+    graphCtx.setLineDash([]);
+    graphCtx.globalAlpha = 0.85;
+    graphCtx.fillStyle = motionCol;
+    graphCtx.font = '700 7px Lexend, sans-serif';
+    graphCtx.textAlign = 'left';
+    // Below the line if there is no room above it, so it can never be clipped
+    // off the top of the panel.
+    const above = yAct - TOP > 11;
+    graphCtx.textBaseline = above ? 'bottom' : 'top';
+    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + (above ? -3 : 3));
+    graphCtx.restore();
+  }
+
   // Fields underneath, so the motion line stays the one that reads first.
   stroke(fieldsPts, fieldsCol, fieldsCol, 6, 20, 0.22);
   stroke(fieldsPts, fieldsCol, fieldsCol, 2, 8,  0.75);
