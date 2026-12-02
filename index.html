@@ -8258,6 +8258,20 @@ function stepReplay(dtWall) {
 const STORY_PAD = 2;      // seconds kept before the first break and after the end
 const STORY_HZ  = 30;     // samples a second
 
+// ENOUGH IS NOT ALL. The bar used to arrive only when the LAST product formed,
+// and the last product is the slowest thing in the run: the reaction is
+// visibly over at about three quarters, and then one straggler takes as long
+// again to find its partner — measured in **Recombination**, half the products
+// at 19-22 s and all of them at 66. Waiting for that to hand over the scrub bar
+// means waiting out the dullest part of the run to be allowed to replay the
+// interesting part.
+//
+// So the bar is released once this share of the product bonds has formed. The
+// cost is real and is accepted: recording stops there, so the tail is not in
+// the recording and cannot be scrubbed to. What the bar holds is the reaction
+// from the gate lifting to the point it was plainly going to finish.
+const STORY_ENOUGH = 0.75;   // share of the product bonds that counts as done
+
 const story = {
   frames: [], t: 0, acc: 0,
   recording: false, done: false,
@@ -8323,7 +8337,10 @@ function recordStory(dt) {
     while (story.frames.length > 1 && story.frames[0].t < story.t - STORY_PAD) story.frames.shift();
   }
 
-  if (story.complete === null && reactionProgress() >= 0.999) story.complete = story.t;
+  // `reactionProgress` is two halves with ALL ATOMS FREE pinned at 0.5, so the
+  // share of the PRODUCTS made is the right half of it — not the whole.
+  if (story.complete === null &&
+      reactionProgress() >= 0.5 + 0.5 * STORY_ENOUGH) story.complete = story.t;
   if (story.complete !== null && story.t > story.complete + STORY_PAD) {
     story.recording = false;
     story.done = true;
