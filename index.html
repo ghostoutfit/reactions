@@ -7090,15 +7090,21 @@ let graphSmooth = 0.35;
 // untouched sim draws exactly what it drew before these existed — a dial whose
 // default is not a no-op is a silent change to every screenshot ever taken.
 //
-// THE TWO LINES ARE PLACED INDEPENDENTLY. These move fields; `motionDrawStart`
-// moves motion. Tying motion to the fields offset was tried — the total is a
-// constant, so a kJ added to one is a kJ off the other — and it means there is
-// no way to place either line without displacing the other, which is the
-// opposite of what a placement dial is for.
+// THE TWO DIALS ARE DIFFERENT KINDS OF THING, and are treated differently.
 //
-// One consequence worth knowing, and it is the same one these dials always
-// had: off zero the two DRAWN lines no longer sum to 1. The measured pair
-// still does, and the bars and the percentages still report it.
+// `graphFieldsStart` is a PLACEMENT: it slides the whole fields line up the
+// panel and changes the size of nothing on it, so motion is left alone and has
+// `motionDrawStart` of its own. Tying the two together leaves no way to place
+// either without displacing the other, which is the opposite of what a
+// placement dial is for.
+//
+// `graphFieldsDelta` is a SIZE: how much lower the products are drawn than the
+// reactants. The total is a constant, so that is also how much HIGHER motion
+// ends than it started, and it is drawn on both — see fieldsDropOffset.
+//
+// One consequence, from the placement dials alone: off zero the two drawn
+// lines no longer sum to 1. The measured pair still does, and the bars and the
+// percentages still report it.
 // WHAT THE BARRIER IS DRAWN AT.
 //
 // The hump is what the BONDS cost — how far energy in fields climbs from the
@@ -7151,10 +7157,21 @@ let motionDrawStart  = 0;     // the MOTION line's own placement, independent
 // drop would quietly have changed the hump out from under the three readings
 // that have to stay equal. Held off until the midpoint, the dial does exactly
 // one thing: how far the products sit below the reactants.
-function fieldsDrawOffset(p) {
+// THE DROP IS A SIZE, SO IT MIRRORS. THE PLACEMENT IS NOT, SO IT DOES NOT.
+//
+// That is the whole division between the two dials, and it is why one of them
+// moves the motion line and the other leaves it alone. A drop is a quantity on
+// the curve — how much lower the products are than the reactants — and the
+// total is a constant, so every kJ the fields line ends below where it started
+// is a kJ the motion line ends ABOVE where it started. Drawing a drop on one
+// line and not the other would say the energy went nowhere. The start is the
+// opposite kind of thing: sliding a whole line up the panel changes the size
+// of nothing on it, so each line is free to be placed where it reads best.
+function fieldsDropOffset(p) {
   const tilt = currentReaction().graphTilt || 0;
-  return graphFieldsStart + (graphFieldsDelta + tilt) * Math.max(0, (p - 0.5) * 2);
+  return (graphFieldsDelta + tilt) * Math.max(0, (p - 0.5) * 2);
 }
+function fieldsDrawOffset(p) { return graphFieldsStart + fieldsDropOffset(p); }
 const SMOOTH_MAX_PASSES = 20;
 const SMOOTH_W = 0.5;
 
@@ -8655,27 +8672,22 @@ function drawEnergyGraph() {
   const motionPts = cold
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
     : build(motionDrawnKJ, pyOne);
-  // EACH LINE IS PLACED ON ITS OWN. The fields dials move the fields line and
-  // `motionDrawStart` moves motion, so the two can be put where they read best
-  // without one dragging the other about.
+  // PLACEMENT IS PER LINE; THE DROP IS SHARED — see fieldsDropOffset.
   //
-  // They were briefly tied — motion took the fields offset upside down, on the
-  // argument that the total is a constant so a kJ added to one is a kJ off the
-  // other. True of the MEASURED pair, and the bars and the percentages still
-  // say so. But these dials are the drawing, and tying them means there is no
-  // way to place one line without displacing the other, which is the opposite
-  // of what a placement dial is for.
-  //
-  // What is NOT given away by this is the symmetry that matters: the hump, the
-  // dip and the activation bar are all the same number drawn on one scale, and
-  // an offset slides a line without changing the size of anything on it.
+  // Each line is placed by its own dial, so neither drags the other about. The
+  // drop is the opposite: it is a size on the curve, and the total is a
+  // constant, so the kJ the fields line ends below its start is the kJ the
+  // motion line ends above its own. It is applied to both, upside down on
+  // motion, and the mirror holds however far it is turned.
   //
   // The COLD STUB takes neither. That line's whole reading is whether it clears
   // the dotted bar, and a dial that slid it would be setting the answer to the
   // question the picture is asking.
   const atP = [0, 0, 0.5, 1, 1];
   fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
-  if (!cold) motionPts.forEach(pt => { pt.y -= gH * motionDrawStart; });
+  if (!cold) motionPts.forEach((pt, n) => {
+    pt.y -= gH * (motionDrawStart - fieldsDropOffset(atP[n]));
+  });
 
   const stroke = (pts, col, glow, lw, blur, alpha) => {
     graphCtx.save();
@@ -8763,7 +8775,8 @@ function drawEnergyGraph() {
   for (const [y, col, glow] of [
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
     [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
-                  - gH * motionDrawStart, motionCol, motionGlow]]) {
+                  - gH * (motionDrawStart - fieldsDropOffset(pShown)),
+     motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
     graphCtx.shadowColor = glow;
