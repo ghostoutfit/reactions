@@ -7524,11 +7524,27 @@ function reactionCanStart() {
 }
 
 // The predicted curve, in kJ/mol, at any point on the axis.
+// THE PEAK IS THE BARRIER THIS REACTION ACTUALLY CLIMBS, which is not always
+// the height of every atom pulled free.
+//
+// A catalyst gives a cheaper road, and on a reaction coordinate a cheaper road
+// is A LOWER PEAK. Drawing every reaction up to the all-atoms-free height said
+// they all climb the same hill and merely differ in what they are allowed to
+// do — and it left hydrazine's dotted barrier at 15% of the panel under a hump
+// of 44%, the one place the three readings of the activation energy did not
+// agree with each other.
+//
+// With the peak set from the same number the bar is, the hump, the dip and the
+// bar are the same size for EVERY reaction, and hydrazine's smaller hill is the
+// catalyst — drawn, never named.
+function curvePeakKJ() { return curveReactKJ + drawnBarrierKJ(); }
+
 function curveFieldsKJ(p) {
   const q = Math.max(0, Math.min(1, p));
+  const peak = curvePeakKJ();
   return q <= 0.5
-    ? curveReactKJ   + (curveFreeKJ - curveReactKJ)   * (q / 0.5)
-    : curveFreeKJ    + (curveProductKJ - curveFreeKJ) * ((q - 0.5) / 0.5);
+    ? curveReactKJ + (peak - curveReactKJ)         * (q / 0.5)
+    : peak         + (curveProductKJ - peak)       * ((q - 0.5) / 0.5);
 }
 // ...and motion, which is the same curve upside down, because the total is a
 // constant: a hump in fields IS a dip in motion. The temperature moves

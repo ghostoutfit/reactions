@@ -4934,12 +4934,20 @@ which is what makes them read as one fact rather than three coincidences. Measur
 
 | | hump | dip | activation bar |
 | --- | --- | --- | --- |
-| hydrogen | 10.8% | 10.8% | **10.8%** |
-| methane | 26.8% | 26.8% | **26.8%** |
-| hydrazine | 44.2% | 44.2% | 15.2% |
+| hydrogen | 12.8% | 12.8% | **12.8%** |
+| methane | 21.5% | 21.5% | **21.5%** |
+| hydrazine | 11.7% | 11.7% | **11.7%** |
 
-Hydrazine's bar is deliberately *below* its own hump — that is the catalyst, and the
-one place the three readings are meant to differ.
+**THE PEAK IS THE BARRIER, not the all-atoms-free height.** A catalyst gives a cheaper
+road, and on a reaction coordinate a cheaper road is a LOWER PEAK — so `curvePeakKJ()`
+is `curveReactKJ + drawnBarrierKJ()`, the same number the dotted line is drawn at.
+Drawing every reaction up to `curveFreeKJ` said they all climb the same hill and
+merely differ in what they are permitted to do, and it left hydrazine's bar at 15% of
+the panel under a hump of 44% — the one place the three readings disagreed.
+
+With it, hydrazine has the SMALLEST hill of the three, which is the catalyst drawn
+rather than named. For an uncatalysed reaction `drawnBarrierKJ()` is the full hump, so
+hydrogen and methane are unchanged.
 
 **Fixed at spawn** from `curveTotalHiKJ`, so nothing on the panel moves when the
 temperature does: the motion line rises through a frame that is holding still, which
