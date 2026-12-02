@@ -755,6 +755,31 @@
     height: 110px;
     cursor: crosshair;
   }
+  /* The graph's top edge is a handle: drag it up and the graph gets taller.
+     7px is the smallest strip that is comfortably grabbable; the grip marks
+     itself so it does not have to be discovered by sweeping the pointer along
+     the edge. */
+  #graphGrip {
+    height: 7px;
+    flex-shrink: 0;
+    cursor: ns-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  #graphGrip::after {
+    content: '';
+    width: 46px; height: 2px;
+    border-radius: 2px;
+    background: rgba(26,110,255,0.45);
+    transition: background 0.15s, width 0.15s;
+  }
+  #graphGrip:hover::after, #graphGrip.dragging::after {
+    background: var(--accent1);
+    width: 80px;
+    box-shadow: 0 0 8px var(--accent1-glow);
+  }
 
   .theme-btn {
     width: 18px; height: 18px;
@@ -1083,6 +1108,7 @@
   <div id="energyBarRight">
     <div id="energyMain">
       <div id="energyGraphBox">
+        <div id="graphGrip" title="drag to make the graph taller"></div>
         <canvas id="energyGraph" width="100" height="110"></canvas>
         <!-- The whole run, scrubbable. Sits under the graph because it is the
              same x axis read a different way: the graph is where the reaction
@@ -1322,7 +1348,11 @@ const graphCtx    = graphCanvas.getContext('2d');
 // The energy bar chart's own canvas, over the right-hand strip. Declared here
 // with the other canvases because `syncWorldBox` measures the panel's width
 // when it places the walls, and that runs long before the drawing code.
-const BAR_PANEL_W = 320;
+// 224, down 30% from the 320 it was. The panel was sized around a kJ/mol axis
+// down its left edge, and that axis is gone: the bars carry their own figures
+// on top of them, so the column of numbers beside the gridlines was a second
+// reading of the same quantity taking a sixth of the panel to say it.
+const BAR_PANEL_W = 224;
 const barChartCanvas = document.getElementById('barChartCanvas');
 const barCtx         = barChartCanvas.getContext('2d');
 
@@ -1459,8 +1489,19 @@ function resize() {
   canvas.width   = window.innerWidth;
   canvas.height  = window.innerHeight;
   graphCanvas.width  = Math.max(1, graphCanvas.offsetWidth || (window.innerWidth - 112));
-  graphCanvas.height = 110;
+  graphCanvas.height = graphHeight;
 }
+
+// HOW TALL THE LINE GRAPH IS, dragged by its own top edge. It is not a dev
+// slider: a teacher wants the curve bigger mid-lesson, and the thing to grab
+// is the edge that moves.
+//
+// The ceiling is a share of the WINDOW, not a constant, because the energy bar
+// grows upward into the scene — past about half the window there is no world
+// left to react in. The floor is the height it shipped at.
+const GRAPH_H_MIN = 110;
+let graphHeight = GRAPH_H_MIN;
+function graphHMax() { return Math.max(GRAPH_H_MIN, Math.round(window.innerHeight * 0.52)); }
 resize();
 // Re-fit the walled box to the band between the toolbar and the energy bar,
 // carrying the molecules with it so nothing is left outside a wall or stacked
@@ -7043,12 +7084,15 @@ let graphSmooth = 0.35;
 // untouched sim draws exactly what it drew before these existed — a dial whose
 // default is not a no-op is a silent change to every screenshot ever taken.
 //
-// THE MOTION LINE TAKES THE SAME OFFSET UPSIDE DOWN, so the drawn pair still
-// sums to the constant total however far these are turned — see where they are
-// applied in drawEnergyGraph. They used to move the fields line alone, and off
-// zero the two lines stopped summing to 1; a dial that quietly breaks the one
-// claim the panel makes is not a dial worth having. The cold stub is the one
-// line left out, because its whole reading is whether it clears the bar.
+// THE TWO LINES ARE PLACED INDEPENDENTLY. These move fields; `motionDrawStart`
+// moves motion. Tying motion to the fields offset was tried — the total is a
+// constant, so a kJ added to one is a kJ off the other — and it means there is
+// no way to place either line without displacing the other, which is the
+// opposite of what a placement dial is for.
+//
+// One consequence worth knowing, and it is the same one these dials always
+// had: off zero the two DRAWN lines no longer sum to 1. The measured pair
+// still does, and the bars and the percentages still report it.
 // WHAT THE BARRIER IS DRAWN AT.
 //
 // The hump is what the BONDS cost — how far energy in fields climbs from the
@@ -7074,6 +7118,7 @@ function drawnBarrierKJ() {
 
 let graphFieldsStart = 0;     // where the fields line begins, +/- of the chart
 let graphFieldsDelta = 0;     // how much it has moved by the far end
+let motionDrawStart  = 0;     // the MOTION line's own placement, independent
 
 // A REACTION MAY ADD A TILT OF ITS OWN, on top of the two dials.
 //
@@ -8604,20 +8649,27 @@ function drawEnergyGraph() {
   const motionPts = cold
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
     : build(motionDrawnKJ, pyOne);
-  // The graph's own offset and tilt — see graphFieldsStart.
+  // EACH LINE IS PLACED ON ITS OWN. The fields dials move the fields line and
+  // `motionDrawStart` moves motion, so the two can be put where they read best
+  // without one dragging the other about.
   //
-  // MOTION TAKES THE SAME OFFSET, UPSIDE DOWN. The total is a constant, so a
-  // kJ added to the drawn fields is a kJ taken off the drawn motion; moving one
-  // line and not the other would draw a pair that no longer sums to the total,
-  // which is the one claim the panel exists to make. So the dials move the two
-  // ends of the fields curve and the mirror comes with them for free.
+  // They were briefly tied — motion took the fields offset upside down, on the
+  // argument that the total is a constant so a kJ added to one is a kJ off the
+  // other. True of the MEASURED pair, and the bars and the percentages still
+  // say so. But these dials are the drawing, and tying them means there is no
+  // way to place one line without displacing the other, which is the opposite
+  // of what a placement dial is for.
   //
-  // The COLD STUB is deliberately left out of it. That line's whole reading is
-  // whether it clears the dotted bar, and a dial that slid it up or down would
-  // be setting the answer to the question the picture is asking.
+  // What is NOT given away by this is the symmetry that matters: the hump, the
+  // dip and the activation bar are all the same number drawn on one scale, and
+  // an offset slides a line without changing the size of anything on it.
+  //
+  // The COLD STUB takes neither. That line's whole reading is whether it clears
+  // the dotted bar, and a dial that slid it would be setting the answer to the
+  // question the picture is asking.
   const atP = [0, 0, 0.5, 1, 1];
   fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
-  if (!cold) motionPts.forEach((pt, n) => { pt.y += gH * fieldsDrawOffset(atP[n]); });
+  if (!cold) motionPts.forEach(pt => { pt.y -= gH * motionDrawStart; });
 
   const stroke = (pts, col, glow, lw, blur, alpha) => {
     graphCtx.save();
@@ -8705,7 +8757,7 @@ function drawEnergyGraph() {
   for (const [y, col, glow] of [
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
     [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
-                  + gH * fieldsDrawOffset(pShown), motionCol, motionGlow]]) {
+                  - gH * motionDrawStart, motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
     graphCtx.shadowColor = glow;
@@ -8837,10 +8889,12 @@ function drawBarChart() {
     b.glow = 'rgba(0,0,0,0)';
   });
 
-  // Layout — fusion's, with room on the left for the kJ/mol axis
-  // titleH leaves room for the title AND the raised-zero note under it, so the
-  // chart's top gridline and its axis label start below both.
-  const yAxisW = 52, padR = 10, labelH = 46, controlH = 8, titleH = 44;
+  // Layout — fusion's, with the kJ/mol axis gone. `yAxisW` is a plain gutter
+  // now, not a column of numbers: each bar prints its own value on top of
+  // itself, so reading one off the gridlines was the same figure a second time
+  // and less exactly. titleH still leaves room for the title AND the note
+  // under it, so the top gridline starts below both.
+  const yAxisW = 10, padR = 10, labelH = 46, controlH = 8, titleH = 44;
   const chartH   = H - labelH - controlH - titleH;
   const baseline = H - labelH - controlH;
   const chartTop = titleH;
@@ -8860,25 +8914,10 @@ function drawBarChart() {
     if (isBaseline) { c.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : 'rgba(0,200,255,1)'; c.shadowBlur = LIGHT ? 0 : 8; }
     else c.shadowBlur = 0;
     c.beginPath(); c.moveTo(0, py); c.lineTo(W, py); c.stroke();
-    if (i > 0) {
-      c.save();
-      c.shadowBlur = 0;
-      c.fillStyle = LIGHT ? 'rgba(0,0,0,0.5)' : 'rgba(180,180,220,0.55)';
-      c.font = '9px Inter, system-ui, sans-serif';
-      c.textAlign = 'right';
-      c.textBaseline = 'middle';
-      // Labelled for the FIELDS bar, because that is the axis the line graph is
-      // drawn on and the one worth reading off. Both bars carry a `max` now and
-      // they share a span, so `find(b => b.max)` picked whichever came first —
-      // which is motion, whose offset is a different set of numbers entirely.
-      // `dashed` is the fields bar, here and on every tab.
-      const scaled = bars.find(b => b.dashed && b.max) || bars.find(b => b.max);
-      const lab = scaled
-        ? (scaled.axisLo || 0) + (i / 5) * scaled.max
-        : (i / 5) * maxVal;
-      c.fillText(Math.round(lab).toLocaleString(), chartX - 5, py);
-      c.restore();
-    }
+    // The gridlines are KEPT and left unnumbered. They are what makes the two
+    // bars comparable at a glance and what ties a bar's height to the line
+    // graph's; the numbers down the side were the same quantity a third time,
+    // read off less exactly than the figure printed on the bar itself.
   }
   c.restore();
 
@@ -9351,6 +9390,51 @@ document.getElementById('energyGraphToggle').addEventListener('click', () => {
   setGraphShown(!graphShown);
 });
 
+// ── Dragging the graph's top edge ───────────────────────────────────────────
+// The energy bar is anchored to the bottom of the window, so a taller graph
+// grows UPWARD and takes the room out of the scene. That is the same move
+// showing the graph already makes, so it goes through the same two calls:
+// `syncBarPanel` re-fits the bar chart beside it, and `restretchWorld` carries
+// the molecules with the bottom wall rather than leaving them outside it.
+function applyGraphHeight() {
+  graphHeight = Math.max(GRAPH_H_MIN, Math.min(graphHMax(), Math.round(graphHeight)));
+  graphCanvas.style.height = graphHeight + 'px';
+  resize();
+  syncBarPanel();
+  restretchWorld();
+  drawEnergyGraph();
+}
+{
+  const grip = document.getElementById('graphGrip');
+  // The drag is tracked by a flag of our own, not by asking whether the pointer
+  // is captured. Capture is what keeps the pointer answering to the grip once
+  // it has left the 7px strip, which it does immediately — but it is a request
+  // the browser can refuse, and a refusal would leave the grip dead rather
+  // than merely jumpy.
+  let dragging = false, startY = 0, startH = 0;
+  grip.addEventListener('pointerdown', e => {
+    dragging = true; startY = e.clientY; startH = graphHeight;
+    try { grip.setPointerCapture(e.pointerId); } catch (_) {}
+    grip.classList.add('dragging');
+    e.preventDefault();
+  });
+  grip.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    // Up is taller, so the delta is subtracted.
+    graphHeight = startH + (startY - e.clientY);
+    applyGraphHeight();
+  });
+  const end = e => {
+    dragging = false;
+    try { grip.releasePointerCapture(e.pointerId); } catch (_) {}
+    grip.classList.remove('dragging');
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  // A window that shrinks can leave the graph taller than the ceiling allows.
+  window.addEventListener('resize', () => { if (graphShown) applyGraphHeight(); });
+}
+
 // ── The scrub bar ───────────────────────────────────────────────────────────
 // Looked up per call rather than held in consts: `storyReset` runs from
 // `spawnWorld`, which is reached during init before any const down here has
@@ -9495,6 +9579,7 @@ replayOnBox.addEventListener('change', () => {
     row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, CURVE_GAIN, '#00e5ff') +
     row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
     row('devGFDelta', 'Fields start → end', -1, 1, 0.01, graphFieldsDelta, '#00e5ff') +
+    row('devGMStart', 'Motion line starts', -0.5, 0.5, 0.01, motionDrawStart, '#ff3a6e') +
     // ── ACTIVE ────────────────────────────────────────────
     // THE WORKING SET, not a favourites list. The panel is over a thousand
     // pixels tall and most of it is tuning that was settled once and should
@@ -9912,6 +9997,8 @@ replayOnBox.addEventListener('change', () => {
   bind('devCurveGain', v => { CURVE_GAIN = v; drawEnergyGraph(); }, false,
        v => v.toFixed(2) + '\u00d7');
   bind('devGFStart', v => { graphFieldsStart = v; drawEnergyGraph(); }, false,
+       v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
+  bind('devGMStart', v => { motionDrawStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
   bind('devGFDelta', v => { graphFieldsDelta = v; drawEnergyGraph(); }, false,
        v => v === 0 ? 'measured' : (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
