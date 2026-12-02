@@ -6204,6 +6204,22 @@ it is the same box with the graph shown or hidden — measured 186-819 px in bot
 panel when the toolbar settles 2 px after load; before, the bars jumped 2 px on
 the first toggle press.
 
+**Line styles: fields dotted, activation solid.** The fields curve is drawn
+as dots (`setLineDash([0, 6])` with round caps, on both glow passes) so it
+reads as a different kind of line from motion's, not only a different colour;
+the key's swatch matches. The activation bar is solid. The bar chart's title
+reads "Total Energy N kJ/mol".
+
+**One Bond force arrows.** A yellow arrow on each nucleus shows the bond's force,
+-dU/dr of the same Morse well the energy reading uses (`bondForceShare`): 0 at
+the natural length, strongest pull at 1.46× (where e^(-A(s-1)) = 1/2), fading
+past that as the atoms stop interacting, and a push that grows fast when
+squeezed. The two arrows are always equal and opposite. A pull arrow's longest
+is `bondArrowLen` × r0 (dev slider "One Bond arrow length", 0.45); a push is
+capped at 2.5× that. The "Show force arrows" checkbox in the blue box (now
+headed VISUALS) turns them off. The "free atoms sit at 1000; this well is N
+deep" notes were removed from the box and the bar chart.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was
