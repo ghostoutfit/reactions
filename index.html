@@ -3050,7 +3050,7 @@ const REACTIONS = {
   // it: 2.2 / 5 / 8 all produced the same mix of instant starts and duds.
   hydrogen: {
     activationLabelAbove: true,   // the room under the bar is the KE line's
-    motionStartAt: { high: -0.05 },   // HIGH only; LOW and MED take the default
+    motionStartAt: { high: -0.25 },   // HIGH only; LOW and MED take the default
     label: 'H₂ + O₂  →  H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 2, O2: 1, He: 0, CH4: 0 },   // ONE unit; x reactantAmount
@@ -3069,7 +3069,7 @@ const REACTIONS = {
     // the ceiling; 2.5 is inside the 2.71 its own start height allows.
     curveGain: 2.5,
     fieldsDrop: -0.05,
-    motionStartAt: { high: -0.08 },   // HIGH only; LOW and MED take the default
+    motionStartAt: { high: -0.15 },   // HIGH only; LOW and MED take the default
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
@@ -3121,7 +3121,7 @@ const REACTIONS = {
     fieldsDrop: -0.23,          // DRAWN exaggeration — see fieldsDrawOffset
     curveGain: 2.3,
     keHeatShow: 0.5,
-    motionStartAt: { high: -0.05 },   // HIGH only; LOW and MED take the default
+    motionStartAt: { med: 0.05, high: 0 },   // LOW takes the default
     products: ['HHHN', 'NN'],
     steps: ['HN', 'HHN', 'HHHN', 'NN'],
     // CATALYSED, and under a FIFTH of what the other two need. Against the 3.0
@@ -7829,8 +7829,11 @@ function reactionKeHeatShow() {
 // So the line is drawn from what this composition WOULD hold at this
 // temperature: the nominal motion at HIGH, anchored at spawn in
 // `curveTotalHiKJ`, scaled as T squared. It still rises as the world is
-// heated, still tracks the ramp frame by frame through `tempCurrent`, and
-// still mirrors the fields curve exactly — it just does not reroll.
+// heated and still mirrors the fields curve exactly — it just does not reroll.
+//
+// AT THE BUTTON'S TEMPERATURE, NOT THE RAMP'S. `tempTarget`, so pressing a
+// temperature puts the line straight at its new place instead of sliding it
+// there over the ramp; the world's own speeds still ramp through `tempCurrent`.
 //
 // WHAT STAYS MEASURED: the bars, the percentages and every number in the
 // audit. This is the drawing, and the drawing is about the reaction rather
@@ -7841,7 +7844,7 @@ function nominalTotalAtKJ(T) {
   return curveReactKJ + hi * f * f;
 }
 function drawnTotalKJ() {
-  const base = nominalTotalAtKJ(tempCurrent);
+  const base = nominalTotalAtKJ(tempTarget);
   const k = reactionKeHeatShow();
   if (k === 1) return base;
   // `curveKeRefKJ` is anchored at spawn — see anchorCurve.
@@ -7882,7 +7885,7 @@ function curveFieldsKJ(p) {
 // Nominal too — see drawnTotalKJ. This is what the cold stub is drawn at, and
 // a stub that is being compared with a fixed bar must not jitter either.
 function curveMotionKJ(p) {
-  return Math.max(0, nominalTotalAtKJ(tempCurrent) - curveFieldsKJ(p));
+  return Math.max(0, nominalTotalAtKJ(tempTarget) - curveFieldsKJ(p));
 }
 
 // ONE SHAPE, TWO SUBJECTS, THE SAME PLACE ON THE PANEL.
