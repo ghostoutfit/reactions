@@ -3043,7 +3043,7 @@ const REACTIONS = {
     // the ceiling; 2.5 is inside the 2.71 its own start height allows.
     curveGain: 2.5,
     fieldsDrop: -0.05,
-    motionStartAt: { high: -0.10 },   // HIGH only; LOW and MED take the default
+    motionStartAt: { high: -0.03 },   // HIGH only; LOW and MED take the default
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
@@ -7320,17 +7320,14 @@ function traceAt(vals, p) {
 // monotone wherever the data is, passes through every point, and — this is the
 // one that matters for the shelves — a run of equal values is drawn perfectly
 // flat instead of rippling between them.
-function splineThrough(ctx, pts) {
-  ctx.moveTo(pts[0].x, pts[0].y);
-  const n = pts.length;
-  if (n === 2) { ctx.lineTo(pts[1].x, pts[1].y); return; }
-
-  const dx = [], m = [];
+// The tangents, Fritsch-Carlson, shared by the drawing and by `splineYAt` so
+// the two cannot describe different curves.
+function splineTangents(pts) {
+  const n = pts.length, dx = [], m = [];
   for (let i = 0; i < n - 1; i++) {
     dx[i] = pts[i + 1].x - pts[i].x;
     m[i]  = dx[i] !== 0 ? (pts[i + 1].y - pts[i].y) / dx[i] : 0;
   }
-
   const t = new Array(n);
   t[0] = m[0];
   t[n - 1] = m[n - 2];
@@ -7342,7 +7339,15 @@ function splineThrough(ctx, pts) {
     const w2 = dx[i] + 2 * dx[i - 1];
     t[i] = (w1 + w2) / (w1 / m[i - 1] + w2 / m[i]);
   }
+  return { dx, t };
+}
 
+function splineThrough(ctx, pts) {
+  ctx.moveTo(pts[0].x, pts[0].y);
+  const n = pts.length;
+  if (n === 2) { ctx.lineTo(pts[1].x, pts[1].y); return; }
+
+  const { dx, t } = splineTangents(pts);
   for (let i = 0; i < n - 1; i++) {
     const h = dx[i];
     ctx.bezierCurveTo(
@@ -7350,6 +7355,28 @@ function splineThrough(ctx, pts) {
       pts[i + 1].x - h / 3, pts[i + 1].y - t[i + 1] * h / 3,
       pts[i + 1].x, pts[i + 1].y);
   }
+}
+
+// WHERE THAT CURVE IS AT ONE x, exactly. A bezier laid down with control
+// points at ±h/3 and slopes t IS the cubic Hermite on that interval, so
+// evaluating the Hermite does not approximate the drawn line — it reads it.
+// Outside the ends it clamps, which is what a flat shelf does anyway.
+function splineYAt(pts, x) {
+  const n = pts.length;
+  if (!n) return 0;
+  if (n === 1 || x <= pts[0].x) return pts[0].y;
+  if (x >= pts[n - 1].x) return pts[n - 1].y;
+  let i = 0;
+  while (i < n - 2 && x > pts[i + 1].x) i++;
+  const h = pts[i + 1].x - pts[i].x;
+  if (h === 0) return pts[i].y;
+  if (n === 2) return pts[0].y + (pts[1].y - pts[0].y) * (x - pts[0].x) / h;
+  const { t } = splineTangents(pts);
+  const s = (x - pts[i].x) / h, s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * pts[i].y
+       + (s3 - 2 * s2 + s) * h * t[i]
+       + (-2 * s3 + 3 * s2) * pts[i + 1].y
+       + (s3 - s2) * h * t[i + 1];
 }
 
 // ─── FOLLOW ONE ATOM ─────────────────────────────────────────────────────────
@@ -8931,8 +8958,9 @@ function drawEnergyGraph() {
     // clear depends on the reaction's own numbers, so the reaction says:
     // `activationLabelAbove` for the two that need the room underneath.
     const above = !!currentReaction().activationLabelAbove;
+    // 6px of clearance above, not 3: at 3 the caps were sitting on the dashes.
     graphCtx.textBaseline = above ? 'bottom' : 'top';
-    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + (above ? -3 : 3));
+    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + (above ? -6 : 3));
     graphCtx.restore();
   }
 
@@ -8964,19 +8992,24 @@ function drawEnergyGraph() {
   graphCtx.stroke();
   graphCtx.restore();
 
-  // The markers read the MEASURED energy, not the predicted curve, so the
-  // moment the world departs from the diagram — a hot bond holding energy the
-  // curve knows nothing about — the dot sits off the line and says so.
-  // The fields marker carries the SAME drawn offset its line does. Without it a
-  // tilted line leaves the dot permanently beside the curve, which reads as a
-  // bug rather than as the "the world has departed from the diagram" the
-  // markers exist to show.
+  // EACH MARKER SITS ON ITS OWN LINE, EXACTLY. `splineYAt` evaluates the same
+  // Hermite the renderer laid down, at the same x the dashed line is at, so
+  // the dot is read off the drawn curve rather than computed alongside it.
+  //
+  // THIS IS A DELIBERATE TRADE and it is worth writing down, because the
+  // markers used to do the opposite on purpose. They read the MEASURED energy,
+  // so when the world departed from the diagram — a hot bond holding energy
+  // the curve knows nothing about — the dot sat off the line and said so.
+  // That reading is gone. What it cost in practice was that the dot sat beside
+  // its curve most of the time, and with the drawn gain, offsets and drop all
+  // in play the gap no longer meant what it used to: much of it was the
+  // drawing, not the world. A marker whose only job is "you are here" is worth
+  // more than one that is permanently off by an amount nobody can decompose.
+  // The audit, the bars and the percentages all still report the measured
+  // truth, which is where that question belongs.
   for (const [y, col, glow] of [
-    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown),
-     fieldsCol, fieldsCol],
-    [cold ? yM0 : pyOne(drawnTotalKJ() - drawnFromMeasured(fieldsKJ()))
-                  - gH * (reactionMotionStart() - fieldsDropOffset(pShown)),
-     motionCol, motionGlow]]) {
+    [splineYAt(fieldsPts, mx), fieldsCol, fieldsCol],
+    [splineYAt(motionPts, mx), motionCol, motionGlow]]) {
     graphCtx.save();
     clipToBand();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
