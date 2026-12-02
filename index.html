@@ -3082,7 +3082,14 @@ const REACTIONS = {
     icon: 'N2H4', recombine: true,
     amount: 1,                  // 18 atoms a unit: one unit IS a full world
     bondsPerUnit: 13,           // 4 NH3 at three bonds, and one N≡N counted once
-    graphTilt: -0.05,           // DRAWN exaggeration — see fieldsDrawOffset
+    // DIALLED IN AGAINST THE PICTURE. The tilt is on top of the global
+    // `graphFieldsDelta` (-10%), so -13 here is the -23% asked for; the gain
+    // is its own because 4.0 puts this curve's peak through the ceiling; and
+    // the heat show halves the rise from MED, which is where this reaction
+    // starts, to HIGH.
+    graphTilt: -0.13,           // DRAWN exaggeration — see fieldsDrawOffset
+    curveGain: 2.3,
+    keHeatShow: 0.5,
     products: ['HHHN', 'NN'],
     steps: ['HN', 'HHN', 'HHHN', 'NN'],
     // CATALYSED, and under a FIFTH of what the other two need. Against the 3.0
@@ -7695,6 +7702,35 @@ function curvePeakKJ() { return curveReactKJ + drawnBarrierKJ(); }
 // clipping figures above are the old frame, not a ceiling that still holds.
 let CURVE_GAIN = 4.0;
 
+// ...AND A REACTION MAY SET ITS OWN. The exaggeration that makes one curve
+// read puts another through the ceiling: at 4.0 hydrogen's peak has 11px of
+// headroom while methane's is 20px past the top. The gain is a property of the
+// shape being drawn, so it belongs beside the reaction, and `CURVE_GAIN` is
+// the default for any that does not name one. The dev slider writes the
+// reaction on screen — see syncCurveGainSlider — because a global dial that a
+// reaction overrode would move nothing and say nothing about why.
+function reactionCurveGain() {
+  const g = currentReaction().curveGain;
+  return g == null ? CURVE_GAIN : g;
+}
+
+// HOW MUCH OF THE HEAT THE KE LINE SHOWS, per reaction. 1 draws the energy the
+// world actually gained; 0.5 draws half of it. The reference is the reaction's
+// OWN start temperature, so the line is untouched where the reaction begins
+// and only the steps above it are compressed — a reaction whose MED is its
+// first working temperature keeps MED exactly where it was and HIGH comes down
+// towards it. Deterministic: the reference is a nominal, not this world's roll.
+function reactionKeHeatShow() {
+  const k = currentReaction().keHeatShow;
+  return k == null ? 1 : k;
+}
+function drawnTotalKJ() {
+  const k = reactionKeHeatShow();
+  if (k === 1) return totalKJ;
+  const ref = curveReactKJ + nominalMotionKJ(TEMP_LEVELS[reactionStartsAt()] || TEMP_HIGH);
+  return ref + (totalKJ - ref) * k;
+}
+
 // TUNING ONLY. Draws the full curve — hump, dip and all — at every
 // temperature, so the shape can be dialled in without heating the world first
 // and without the gate's flat stub standing in the way. It changes nothing but
@@ -7703,16 +7739,16 @@ let graphAlwaysFull = false;
 
 // The fields curve as DRAWN, magnified about the reactants.
 function fieldsDrawnKJ(p) {
-  return curveReactKJ + (curveFieldsKJ(p) - curveReactKJ) * CURVE_GAIN;
+  return curveReactKJ + (curveFieldsKJ(p) - curveReactKJ) * reactionCurveGain();
 }
 // ...and motion as drawn, which is the total less it — so the dip is the hump
 // turned over, pixel for pixel, whatever the gain is.
-function motionDrawnKJ(p) { return totalKJ - fieldsDrawnKJ(p); }
+function motionDrawnKJ(p) { return drawnTotalKJ() - fieldsDrawnKJ(p); }
 
 // A measured reading placed on the magnified curve, so a marker sits ON its
 // own line instead of beside it.
 function drawnFromMeasured(kj) {
-  return curveReactKJ + (kj - curveReactKJ) * CURVE_GAIN;
+  return curveReactKJ + (kj - curveReactKJ) * reactionCurveGain();
 }
 
 function curveFieldsKJ(p) {
@@ -8721,7 +8757,7 @@ function drawEnergyGraph() {
   // The reading is whether the flat motion line clears it, and that is the same
   // statement as "the dip would not go below zero": a world with less motion
   // than the barrier cannot pay for it.
-  const needKJ = drawnBarrierKJ() * CURVE_GAIN;
+  const needKJ = drawnBarrierKJ() * reactionCurveGain();
 
   // WHAT THE MOTION LINE IS DRAWN AT, which while the gate holds is not what it
   // is. A world held below its reaction's own temperature must not be shown
@@ -8867,7 +8903,7 @@ function drawEnergyGraph() {
   for (const [y, col, glow] of [
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown),
      fieldsCol, fieldsCol],
-    [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
+    [cold ? yM0 : pyOne(drawnTotalKJ() - drawnFromMeasured(fieldsKJ()))
                   - gH * (motionDrawStart - fieldsDropOffset(pShown)),
      motionCol, motionGlow]]) {
     graphCtx.save();
@@ -9200,6 +9236,17 @@ function fillReactionPick() {
   sel.value = reaction;
 }
 
+// The curve-gain dial shows the reaction you are on, for the same reason the
+// composition dials do: it writes that reaction's own number, so left stale it
+// would be a lie about the one on screen.
+function syncCurveGainSlider() {
+  const sl  = document.getElementById('devCurveGain');
+  const val = document.getElementById('devCurveGainVal');
+  const g = reactionCurveGain();
+  if (sl)  sl.value = g;
+  if (val) val.textContent = g.toFixed(2) + '\u00d7';
+}
+
 // The dev panel's composition dials, put back in step with `composition`. The
 // panel builds itself in an IIFE and may not exist at all, so this reaches for
 // the elements by id and does nothing if they are not there.
@@ -9350,6 +9397,7 @@ function setReaction(id, respawn = true) {
   if (sel) sel.value = id;
   syncReactionButton();
   syncCompositionSliders();
+  syncCurveGainSlider();
   if (respawn) spawnWorld();
   logAction('Reaction: ' + id);
 }
@@ -9680,7 +9728,7 @@ replayOnBox.addEventListener('change', () => {
       '<input type="checkbox" id="devFullCurve" style="margin:0">' +
       '<span>Full graph at all temps</span>' +
     '</label>' +
-    row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, CURVE_GAIN, '#00e5ff') +
+    row('devCurveGain', 'Curve exaggeration', 1, 5, 0.05, reactionCurveGain(), '#00e5ff') +
     row('devGFStart', 'Fields line starts', -0.5, 0.5, 0.01, graphFieldsStart, '#00e5ff') +
     row('devGFDelta', 'Fields start → end', -1, 1, 0.01, graphFieldsDelta, '#00e5ff') +
     row('devGMStart', 'Motion line starts', -0.5, 0.5, 0.01, motionDrawStart, '#ff3a6e') +
@@ -10086,7 +10134,10 @@ replayOnBox.addEventListener('change', () => {
   bind('devBarZero', v => { barZeroAt = v; anchorBarScale(); }, false,
        v => v > 0 ? Math.round(v * 100) + '% of Low\u2019s motion' : 'true zero');
   bind('devFieldsZero', v => fieldsZeroKJ = v, false, v => Math.round(v) + ' kJ/mol');
-  bind('devCurveGain', v => { CURVE_GAIN = v; drawEnergyGraph(); }, false,
+  // Writes the reaction ON SCREEN, not a global the reaction would override —
+  // and `setReaction` re-reads it, so the dial is never showing one reaction's
+  // number over another's picture. The shipped values live in REACTIONS.
+  bind('devCurveGain', v => { currentReaction().curveGain = v; drawEnergyGraph(); }, false,
        v => v.toFixed(2) + '\u00d7');
   bind('devGFStart', v => { graphFieldsStart = v; drawEnergyGraph(); }, false,
        v => (v > 0 ? '+' : '') + Math.round(v * 100) + '% of chart');
@@ -10344,10 +10395,24 @@ replayOnBox.addEventListener('change', () => {
 
   let buf = '';
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    // IT HAS TO CLOSE AS WELL AS OPEN, and it did not — because the first
+    // thing anyone does with an open dev panel is grab a slider, and a focused
+    // slider is an INPUT, so every later keystroke was thrown away by a guard
+    // meant for text fields. A range, a checkbox and a button are not places
+    // anyone is typing, so only a real text entry stops the sequence now.
+    const t = e.target, tag = t && t.tagName;
+    const typing = tag === 'TEXTAREA' || tag === 'SELECT' ||
+                   (tag === 'INPUT' &&
+                    !['range', 'checkbox', 'radio', 'button', 'submit'].includes(t.type));
+    if (typing) return;
     buf = (buf + e.key.toLowerCase()).slice(-3);
     if (buf === 'dev') {
-      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      const open = panel.style.display === 'none';
+      panel.style.display = open ? 'block' : 'none';
+      // Hand the keyboard back on the way out, or the slider that still has
+      // focus goes on answering the arrow keys over an invisible panel.
+      if (!open && t && t.blur) t.blur();
+      buf = '';
       logAction('Toggled dev panel');
     }
   });
