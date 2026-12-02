@@ -9530,11 +9530,28 @@ function setReaction(id, respawn = true) {
     if (sl) { sl.value = want; const v = document.getElementById('amountVal'); if (v) v.textContent = '\u00d7' + want; }
   }
   applyReactantAmount(false);          // the reaction's unit, taken reactantAmount times
+
+  // A NEW REACTION STARTS COLD. Picking one is picking a new experiment, and
+  // an experiment starts at the before — the calm Low the sim opens on, with
+  // the heat something you then apply. Carrying the last run's HIGH over means
+  // the new reaction is already going by the time you have read its equation.
+  //
+  // SET BEFORE THE SPAWN, and `tempCurrent` forced rather than left to ramp:
+  // `spawnWorld` draws its launch speeds through `tempCurrent`, so a world
+  // spawned while the ramp is still coming down is a world launched hot and
+  // then slowed, which is not the same thing and anchors `totalKJ` to the
+  // wrong number. This is the trap the diagnostics comment warns about, from
+  // the other side.
+  if (respawn) { setTemperature('low'); tempCurrent = TEMP_LOW; }
+
   const sel = document.getElementById('reactionPick');
   if (sel) sel.value = id;
   syncReactionButton();
   syncCompositionSliders();
   syncCurveGainSlider();
+  // The rest of a run — the followed atom, the replay clips, the scrub
+  // recording, the break and join counts, the temperature lock — is cleared by
+  // `spawnWorld` itself, so a new reaction gets all of it for free.
   if (respawn) spawnWorld();
   logAction('Reaction: ' + id);
 }
