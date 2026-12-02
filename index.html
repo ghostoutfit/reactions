@@ -1507,6 +1507,10 @@ function resize() {
   canvas.width   = window.innerWidth;
   canvas.height  = window.innerHeight;
   graphCanvas.width  = Math.max(1, graphCanvas.offsetWidth || (window.innerWidth - 112));
+  // The CSS height and the backing store are set together, here and nowhere
+  // else. Left to the stylesheet alone the element stayed at its original
+  // height while the canvas drew at another, which is a squashed graph.
+  graphCanvas.style.height = graphHeight + 'px';
   graphCanvas.height = graphHeight;
 }
 
@@ -1517,8 +1521,10 @@ function resize() {
 // The ceiling is a share of the WINDOW, not a constant, because the energy bar
 // grows upward into the scene — past about half the window there is no world
 // left to react in. The floor is the height it shipped at.
-const GRAPH_H_MIN = 110;
-let graphHeight = GRAPH_H_MIN;
+const GRAPH_H_MIN = 110;          // the floor, and the height it first shipped at
+// 20% above the floor. The floor is still the floor — the grip drags back down
+// to it — this is only where the graph opens.
+let graphHeight = Math.round(GRAPH_H_MIN * 1.2);
 function graphHMax() { return Math.max(GRAPH_H_MIN, Math.round(window.innerHeight * 0.52)); }
 resize();
 // Re-fit the walled box to the band between the toolbar and the energy bar,
@@ -9669,8 +9675,7 @@ document.getElementById('energyGraphToggle').addEventListener('click', () => {
 // the molecules with the bottom wall rather than leaving them outside it.
 function applyGraphHeight() {
   graphHeight = Math.max(GRAPH_H_MIN, Math.min(graphHMax(), Math.round(graphHeight)));
-  graphCanvas.style.height = graphHeight + 'px';
-  resize();
+  resize();                       // sets both the CSS height and the canvas
   syncBarPanel();
   restretchWorld();
   drawEnergyGraph();
