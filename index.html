@@ -3024,6 +3024,7 @@ const REACTIONS = {
   // with the graph flat. Raising VIB_TAU was tried first and does nothing for
   // it: 2.2 / 5 / 8 all produced the same mix of instant starts and duds.
   hydrogen: {
+    activationLabelAbove: true,   // the room under the bar is the KE line's
     label: 'H₂ + O₂  →  H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 2, O2: 1, He: 0, CH4: 0 },   // ONE unit; x reactantAmount
@@ -3037,6 +3038,7 @@ const REACTIONS = {
   // exactly water's ladder, so one value does for both. Its MED was held for
   // 120 s at this setting with every reactant intact.
   methane: {
+    activationLabelAbove: true,   // the room under the bar is the KE line's
     label: 'CH₄ + O₂  →  CO₂ + H₂O',
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
@@ -8815,13 +8817,15 @@ function drawEnergyGraph() {
     graphCtx.fillStyle = motionCol;
     graphCtx.font = '700 7px Lexend, sans-serif';
     graphCtx.textAlign = 'left';
-    // BELOW the line, always. Above it, it sat on the fields curve — which on
-    // its own axis can be at any height and frequently is at this one — and two
-    // lines of different colours through the same words is unreadable. There is
-    // always room below: the held motion line is at most 45% of the bar's own
-    // height, so the clear space under the bar never falls below half of it.
-    graphCtx.textBaseline = 'top';
-    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + 3);
+    // ABOVE OR BELOW THE BAR, PER REACTION. It used to be below always, on the
+    // argument that above it would land on the fields curve — true when the
+    // fields line ran low, and no longer true at the shipped exaggeration,
+    // where the space under the bar is where the KE line is. Which side is
+    // clear depends on the reaction's own numbers, so the reaction says:
+    // `activationLabelAbove` for the two that need the room underneath.
+    const above = !!currentReaction().activationLabelAbove;
+    graphCtx.textBaseline = above ? 'bottom' : 'top';
+    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + (above ? -3 : 3));
     graphCtx.restore();
   }
 
