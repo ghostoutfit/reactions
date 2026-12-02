@@ -5879,9 +5879,22 @@ function stepDissociation() {
 // sloshes between kinetic and potential, half each on average — but these
 // molecules are rigid, so there is no kinetic half to account for and all of it
 // sits in the bond. The rigidity and the accounting agree.
+// WHOSE ENERGY THE READOUTS ARE READING. The live world, except while a clip is
+// running — then it is the frame on screen, so the bars move with the replay
+// instead of sitting on the state the world happened to be paused in. Without
+// this the bars showed the AFTER for the whole clip, including the approach,
+// which is the one stretch where what they say should still be the before.
+//
+// Safe because the physics is stopped dead for the length of a clip: nothing
+// below the drawing calls these while `replayShown` is set.
+let replayShown = null;        // the bodies currently on screen, or null
+let replayShownTotal = 0;      // totalKJ as it stood when that frame was taken
+
+function energyBodies() { return replayShown || world.bodies; }
+
 function energyInFields() {
   const u = doseUnit();
-  return world.bodies.reduce((a, b) => a + b.vib * u, 0);
+  return energyBodies().reduce((a, b) => a + b.vib * u, 0);
 }
 
 // What the DISPLAYS are allowed to know about it. 'hidden' reports nothing
@@ -5926,7 +5939,7 @@ function kjPerSim() { return BOND_ENERGY_MAX / (breakEnergy * doseUnit()); }
 // molecule comes apart.
 function fieldsKJ() {
   let e = 0;
-  for (const b of world.bodies) {
+  for (const b of energyBodies()) {
     e += b.els.length * SB_FREE_ATOM;
     for (const bd of b.bonds) e -= bondEnergyOf(b, bd);
   }
@@ -5957,7 +5970,12 @@ let totalKJ = 0;
 // Anchored from the TRUE motion, so the run's total is the same number whatever
 // `massVisual` is set to — the slider moves the picture and never the books.
 function anchorEnergyTotal() { totalKJ = fieldsKJ() + kjPerSim() * trueMotionEnergy(); }
-function motionKJ() { return Math.max(0, totalKJ - fieldsKJ()); }
+// The frame's own total while a clip runs, because a clip held from earlier in
+// the run may predate a temperature press, and motion is read off the total as
+// the remainder — a stale total would put the whole difference into motion.
+function motionKJ() {
+  return Math.max(0, (replayShown ? replayShownTotal : totalKJ) - fieldsKJ());
+}
 
 // ─── Where the bars count from ────────────────────────────────────────────────
 // Honest bars, honestly useless: at High a molecule carries about 2990 kJ/mol of
@@ -7433,6 +7451,9 @@ function replayFrameOf() {
   return {
     t: replay.t,
     cam: { x: t.x, y: t.y },
+    // The run's total as it stood on this frame, so the bars can be read off
+    // the clip without consulting a `totalKJ` that has moved since.
+    total: totalKJ,
     bodies: world.bodies.map(b => {
       const c = Object.assign({}, b);
       c.atoms = b.atoms.map(a => Object.assign({}, a));
@@ -7551,6 +7572,7 @@ function forgetReplay() {
   replay.holdUntil = 0;
   replay.partners = null;
   replayCam = null;
+  replayShown = null;
   if (typeof syncReplayBtn === 'function') syncReplayBtn();
 }
 
@@ -7559,6 +7581,8 @@ function stopReplay() {
   replay.loop = false;
   replay.reel = false;
   replayCam = null;
+  replayShown = null;          // the bars go back to the live world
+
   replay.holdUntil = replay.t + replayCooldown;
   syncReplayBtn();
 }
@@ -7681,6 +7705,19 @@ function stepReplay(dtWall) {
   let shown = u > 0 ? tweenBodies(a.bodies, b.bodies, u) : a.bodies;
   if (clip.shift) shown = shiftBodies(shown, clip.shift);
   world.bodies = shown;
+
+  /* THE BARS READ THIS FRAME. Left set after the swap is restored, because the
+     bar chart is drawn by the caller a line later and has to see the frame too;
+     stopReplay clears it. Structural things are taken from the EARLIER of the
+     two frames while positions blend, so fields — which is bonds, not
+     positions — steps exactly when the clip steps and never halfway through a
+     bond appearing. The total is interpolated because it is a smooth quantity,
+     not a structural one. */
+  replayShown = shown;
+  replayShownTotal = (b !== a && b.total != null && a.total != null)
+    ? a.total + (b.total - a.total) * u
+    : (a.total != null ? a.total : totalKJ);
+
   // Recomputed each frame but from the SAME point, so the shot is still and
   // the clamp still answers to the zoom slider while a clip is looping.
   replayCam = replayCamAt(clip.at);

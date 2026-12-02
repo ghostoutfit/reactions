@@ -4730,6 +4730,46 @@ again. It is the loop that used to exist only as a *second press* of REPLAY
 AGAIN, which is a thing nobody would ever find. **ALL** plays every moment the
 run has caught, in order, wrapping.
 
+### The bars replay too
+
+The clip showed the moment and the bar chart showed the **after** for the whole of
+it — including the approach, which is the one stretch where the bars should still be
+saying the before. A replay of a bond forming with the energy already moved is two
+pictures of different instants side by side.
+
+So while a clip runs, every energy readout reads **the frame on screen**:
+
+```javascript
+let replayShown = null;        // the bodies currently drawn, or null
+let replayShownTotal = 0;      // totalKJ as it stood when that frame was taken
+function energyBodies() { return replayShown || world.bodies; }
+```
+
+`fieldsKJ` and `energyInFields` go through `energyBodies()`, so the bars, the
+percentages and the graph marker all follow without any of them knowing the replay
+exists. **The mechanism was already there**: `stepReplay` swaps `world.bodies` to the
+replayed frame to draw it. All that was missing is that the swap was restored one line
+before `drawBarChart` was called.
+
+**Each frame carries its own `total`.** `motionKJ` is the total less fields, and a clip
+held from earlier in the run can predate a temperature press — read against a `totalKJ`
+that has since moved, the whole difference would land in motion. Positions blend
+between frames and the total blends with them, because it is a smooth quantity;
+**fields does not blend**, because it is bonds rather than positions and the structural
+side of a frame is taken whole. So the bars step exactly when the clip steps, never
+halfway through a bond appearing.
+
+**It is safe because the physics is stopped dead for the length of a clip** — nothing
+below the drawing calls these while `replayShown` is set — and `stopReplay` and
+`forgetReplay` both clear it.
+
+Measured on a real clip: fields runs **7692 → 8564 → 4833** across 152 displayed
+frames while motion mirrors it, and the two sum to **19840 at every single sample**.
+The bar chart's own values step from `5570/5282` to `5075/5777`, both summing to
+10852. Playing a clip leaves the live world **byte-identical** — same fields to three
+decimals, same body signature — and `totalKJ` drift is **0** over 20,000 steps and 0
+across playback.
+
 ### The playback dial opens at 0.85
 
 15% towards the turtle. The world moves at the speed the physics says; this is
