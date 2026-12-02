@@ -5719,6 +5719,83 @@ Checked: the stretched lobe at 3.2 r₀ has no straight cut, the Reactions ramp
 is byte-for-byte what it was, and the Sandbox and the add-button thumbnails
 inherit the brighter rest for free.
 
+## Hydrazine decomposes to AMMONIA, which is the reaction a thruster runs
+
+```
+3 N₂H₄  →  4 NH₃ + N₂
+```
+
+The first stage of the catalysed decomposition stops at ammonia; how much of that
+ammonia then dissociates is a second, hotter step. Modelling the full dissociation
+instead (`N₂H₄ → N₂ + 2 H₂`) was arithmetically fine and told the wrong story:
+
+**N–H count is conserved here** — twelve on each side — so the whole reaction is
+three N–N at 163 traded for one N≡N at 941. That is **452 kJ/mol per unit**, or
+**151 per mole of N₂H₄**, against a real gas-phase 157: a 4% error, the same quality
+as water's 0.5% and combustion's 0.7%. The full-dissociation route gave only 86.
+
+| per mole of fuel | sim | real |
+| --- | --- | --- |
+| H₂ | 243 | 241.8 |
+| CH₄ | 808 | 802.3 |
+| N₂H₄ | **151** | 156.6 |
+
+**WATCH THE PHASE on any figure quoted for this.** The commonly cited **112** kJ/mol
+is for **liquid** hydrazine. Every molecule in this sim is a gas, and the gas-phase
+value is **157**. Confusing the two is worth a 40% error in either direction.
+
+### A unit is three molecules, so a reaction names its own amount
+
+The products only come out whole from 3 N₂H₄, so the unit is 18 atoms — already a
+full world. `REACTIONS[*].amount` carries each reaction's own default and `setReaction`
+applies it. **All three name one**, because as soon as any did, the ones that did not
+were left on whatever the last reaction set: picking hydrazine and then water quietly
+shrank the water world to a third of its size.
+
+### The nitrogen shortage cuts BOTH ways
+
+6 N and 12 H have to end as 4 NH₃ and 1 N₂, and two separate local rules are needed
+or the run deadlocks. Both were found by a stalled measurement, not by reasoning:
+
+- **Too many N₂.** Nothing stops the first three meetings all being N + N. Three N₂
+  cannot break, and all twelve hydrogens are stranded. So a free N the ammonias still
+  need may not start one — the nitrogen twin of `oxygenReservedForCarbon`.
+- **Too many ammonias.** Capping N₂ alone is not enough: nothing stopped all *six*
+  nitrogens each starting an ammonia when the hydrogen can only feed four. Measured,
+  a MED run stalled at **0.962** holding 3 NH₃ and 3 NH — every nitrogen committed,
+  none left to pair. So once `want` ammonias are under way a free N must wait and
+  become the N₂.
+
+`want` is read off the **atom inventory** — every three hydrogens in the world want
+one nitrogen — so it cannot drift out of step with the composition.
+
+**Both counters move as joins are captured.** The guards measure against a live count,
+not the snapshot taken at the top of the pass; two N₂ captured in the same frame were
+otherwise both measured against the same free count and one too many formed — a HIGH
+run stalled at 0.808 holding 2 NH₃, 2 N₂ and six hydrogens with nowhere to go. The
+oxygen path already had this fix and the comment that explains it.
+
+Measured after both: **exactly one N₂ in every run**, MED 4/4 complete in 18–58 s,
+HIGH 6/6 in 25–95 s (median 38), `totalKJ` drift exactly **0** throughout. LOW stays
+at 0 breaks, and `reactionCanStart` is false there and true at MED.
+
+### The drop is drawn 5% steeper than it is, and that is declared
+
+Even with the right reaction the drop is **3.8% of the panel** against water's 15.3%,
+because a rearrangement has to break every bond it owns to gain a little where a
+combustion breaks a few to gain a lot — 452 against a hump of 5,181.
+
+**The share is scale-invariant**: raising the amount scales the drop and the hump
+together and the fitted axis cancels both, so no honest spawn makes it bigger. Only
+the drawing can. `REACTIONS[*].graphTilt` pushes hydrazine's product end down by 5% of
+the panel, taking the drop to **8.8%** — plainly visible, and still plainly less than
+water's 15.3%, so the **ordering survives**.
+
+The bars, the percentages and every number in the audit are untouched; this moves
+pixels on one line. **The fields marker carries the same offset**, or a tilted line
+leaves the dot permanently beside its own curve, which reads as a bug rather than as
+the "the world has departed from the diagram" the markers exist to show.
+
 ## Hydrazine replaces ammonia, and MED stops being a second HIGH
 
 `2 NH₃ → N₂ + 3 H₂` is gone. In its place is the **catalysed** decomposition

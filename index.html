@@ -2969,6 +2969,7 @@ const REACTIONS = {
     activation: 1.6, startsAt: 'high',
     composition: { H2: 2, O2: 1, He: 0, CH4: 0 },   // ONE unit; x reactantAmount
     icon: 'H2', recombine: true,
+    amount: 3,                  // 6 atoms a unit
     bondsPerUnit: 4,            // 2 waters, two O–H each
     products: ['HHO'],
     steps: ['HO', 'HHO'],       // NOT 'HH': see joinEls
@@ -2981,38 +2982,48 @@ const REACTIONS = {
     activation: 1.6, startsAt: 'high',
     composition: { H2: 0, O2: 2, He: 0, CH4: 1 },   // ONE unit; x reactantAmount
     icon: 'CH4', recombine: true,
+    amount: 3,                  // 9 atoms a unit
     bondsPerUnit: 6,            // 1 CO2 at two bonds, 2 waters at two
     products: ['HHO', 'COO'],
     steps: ['HO', 'HHO', 'CO', 'COO'],
   },
   // HYDRAZINE DECOMPOSING — the CATALYSED reaction, which is the whole point of
-  // it being here. N2H4 → N2 + 2 H2 over a catalyst is the thruster reaction,
-  // and what a catalyst does is lower the activation energy: it opens a cheaper
-  // route to the same products without changing how much energy they hold. So
-  // this is the reaction that goes at MEDIUM, where the other two need HIGH,
-  // and `activation` is the one number that says so.
+  // it being here. What a catalyst does is lower the activation energy: it
+  // opens a cheaper route to the same products without changing how much energy
+  // they hold. So this is the reaction that goes at MEDIUM, where the other two
+  // need HIGH, and `activation` is the one number that says so.
   //
-  // THE MOLECULE IS BUILT AROUND THE WEAKEST BOND IN THE SIM. Four N–H at 391
-  // and one N–N at 163 is 1,727 to break; an N≡N at 941 and two H–H at 436 is
-  // 1,813 to make. So it gives back 86 kJ/mol per unit against a real 95.4 —
-  // exothermic, like the other two, with its products below its reactants.
-  // Nothing is told that: the curve is solved from the bond tables either way.
+  // 3 N2H4 -> 4 NH3 + N2, WHICH IS THE REACTION A THRUSTER ACTUALLY RUNS. The
+  // first stage of the catalysed decomposition stops at ammonia; how much of
+  // that ammonia then dissociates is a second, hotter step. Modelling the full
+  // dissociation instead (N2H4 -> N2 + 2 H2) was arithmetically fine and told
+  // the wrong story on the graph:
   //
-  // The low activation is not a fudge on top of that; it is the same fact read
-  // twice. The bond that has to go first is a sixth of the one the two
-  // nitrogens will make once they are free, and a molecule holding a thread
-  // that loose comes apart in conditions that leave an O=O or a C–H alone.
+  //   N–H count is CONSERVED here — twelve on each side — so the whole of this
+  //   reaction is three N–N at 163 traded for one N≡N at 941. That is 452 per
+  //   unit, or 151 per mole of N2H4, against a real GAS-PHASE 157: a 4% error,
+  //   the same quality as water's 0.5% and combustion's 0.7%.
   //
-  // Its PRODUCT is another reaction's reactant, which is what `steps` is for:
-  // H + H -> H2 must be buildable here and must stay unbuildable in the water
-  // reaction. See `joinEls`.
+  // The full-dissociation route gave only 86 per mole, a drop of 2% of the
+  // panel — about two pixels, invisible beside water's 15%. The reaction was
+  // not wrong, it was the wrong reaction to be drawing.
+  //
+  // WATCH THE PHASE on any figure quoted for this. The commonly cited 112
+  // kJ/mol is for LIQUID hydrazine; every molecule in this sim is a gas, and
+  // the gas-phase value is 157. Getting those two confused is worth a 40% error
+  // in either direction.
+  //
+  // ITS UNIT IS THREE MOLECULES, because that is what makes the products come
+  // out whole, and eighteen atoms is already a full world — hence `amount: 1`.
   hydrazine: {
-    label: 'N₂H₄  →  N₂ + 2 H₂',
-    composition: { H2: 0, O2: 0, He: 0, CH4: 0, NH3: 0, N2H4: 1 },   // ONE unit
+    label: '3 N₂H₄  →  4 NH₃ + N₂',
+    composition: { H2: 0, O2: 0, He: 0, CH4: 0, NH3: 0, N2H4: 3 },   // ONE unit
     icon: 'N2H4', recombine: true,
-    bondsPerUnit: 3,            // 1 N≡N, counted once, and 2 H-H
-    products: ['NN', 'HH'],
-    steps: ['NN', 'HH'],
+    amount: 1,                  // 18 atoms a unit: one unit IS a full world
+    bondsPerUnit: 13,           // 4 NH3 at three bonds, and one N≡N counted once
+    graphTilt: -0.05,           // DRAWN exaggeration — see fieldsDrawOffset
+    products: ['HHHN', 'NN'],
+    steps: ['HN', 'HHN', 'HHHN', 'NN'],
     // CATALYSED, and under a FIFTH of what the other two need. Against the 3.0
     // water and combustion want, that is the catalyst — in the one number that
     // means activation energy and nothing else.
@@ -5436,6 +5447,13 @@ const JOIN_STEPS = {
   COO: ['O', 'C', 'O'],       // -> CO2
   NN:  ['N', 'N'],            // -> N2, triple-bonded; see MOLECULE_SHAPES.NN
   HH:  ['H', 'H'],            // -> H2, and ONLY where H2 is a product
+  // Ammonia is built one hydrogen at a time, the way water is: three steps
+  // rather than water's two, because it has three to collect. NH and NH2 carry
+  // no shape of their own and do not need one — a two-atom body is a row and a
+  // three-atom body opens about its middle, which is what both of them are.
+  HN:   ['N', 'H'],           // -> NH,  the first hydrogen on
+  HHN:  ['N', 'H', 'H'],      // -> NH2, the second
+  HHHN: ['N', 'H', 'H', 'H'], // -> NH3, and MOLECULE_SHAPES.NHHH has its fan
 };
 // WHICH OF THEM THIS REACTION MAY BUILD, which used to be the whole table.
 //
@@ -5513,6 +5531,58 @@ function oxygenReservedForCarbon() {
 // that has already started always finishes.
 function startsAnOH(a, b) {
   return [...a.els, ...b.els].sort().join('') === 'HO';
+}
+
+// THE SAME SHORTAGE AGAIN, in nitrogen. 3 N2H4 comes apart into 6 N and 12 H,
+// which has to end as 4 NH3 and 1 N2 — four of the nitrogens to the ammonias,
+// two to the N2. Nothing local stops the first three meetings all being N + N:
+// that makes three N2, which cannot break, and strands all twelve hydrogens
+// with nothing to bond to.
+//
+// So a free N the ammonias still need may not start an N2. How many they need
+// is read off the ATOM INVENTORY rather than from the reaction's own numbers —
+// every three hydrogens in the world want one nitrogen, which is the whole of
+// the stoichiometry and cannot drift out of step with the composition.
+//
+// It is also the physics it stands in for: this is where the energy is. An N≡N
+// is 941 against three N–H at 1,173, so the nitrogen really does have somewhere
+// better to be until the hydrogen is served.
+// THE SHORTAGE CUTS BOTH WAYS, which took a stalled run to find out.
+//
+// `want` is how many ammonias the HYDROGEN can feed: every three hydrogens in
+// the world want one nitrogen, which is the whole of the stoichiometry and
+// cannot drift out of step with the composition. `started` is how many are
+// already under way.
+function ammoniaCensus() {
+  let H = 0, started = 0;
+  for (const b of world.bodies) {
+    for (const e of b.els) if (e === 'H') H++;
+    if (b.els.includes('N') && b.els.includes('H')) started++;
+  }
+  return { want: Math.floor(H / 3), started };
+}
+
+function ammoniaIsAProduct() {
+  const prods = currentReaction().products;
+  return !!prods && prods.includes('HHHN');
+}
+
+// N + N -> N2 is the only join that spends a free nitrogen on something other
+// than an ammonia, so a nitrogen the ammonias still need may not start one.
+// Without this the first three meetings can all be N + N: three N2, which
+// cannot break, and twelve hydrogens stranded with nothing to bond to.
+function startsAnNN(a, b) {
+  return [...a.els, ...b.els].sort().join('') === 'NN';
+}
+
+// ...AND THE OTHER WAY. Capping N2 alone is not enough: nothing stopped all
+// SIX nitrogens each starting an ammonia when the hydrogen can only feed four.
+// Measured, that is exactly what happened — a run stalled at 0.962 holding
+// 3 NH3 and 3 NH, every nitrogen committed, none left to pair, and the last
+// hydrogens nowhere to go. So once `want` ammonias are under way a free
+// nitrogen has to wait and become the N2 instead.
+function startsAnNH(a, b) {
+  return [...a.els, ...b.els].sort().join('') === 'HN';
 }
 
 function siteWorldPos(b, i) {
@@ -5864,6 +5934,8 @@ function stepRecombination(dt) {
   const seen = new Set();
   const reserved = oxygenReservedForCarbon();
   let freeO = B.reduce((n, b) => n + (b.els.length === 1 && b.els[0] === 'O' ? 1 : 0), 0);
+  const nh3 = ammoniaIsAProduct() ? ammoniaCensus() : null;
+  let freeN = B.reduce((n, b) => n + (b.els.length === 1 && b.els[0] === 'N' ? 1 : 0), 0);
 
   for (let i = 0; i < B.length; i++) {
     for (let k = i + 1; k < B.length; k++) {
@@ -5874,6 +5946,11 @@ function stepRecombination(dt) {
       // not even attracted to a hydrogen, because `continue` here skips the
       // pull as well as the capture.
       if (startsAnOH(B[i], B[k]) && freeO <= reserved) continue;
+      // ...and the nitrogen twin of it, in both directions. See startsAnNN.
+      // Recomputed from the live census each pair, because both counters move
+      // as joins are captured below.
+      if (nh3 && startsAnNN(B[i], B[k]) && freeN <= Math.max(0, nh3.want - nh3.started)) continue;
+      if (nh3 && startsAnNH(B[i], B[k]) && nh3.started >= nh3.want) continue;
       const si = recombSite(B[i]), sk = recombSite(B[k]);
       const [x1, y1] = siteWorldPos(B[i], si);
       const [x2, y2] = siteWorldPos(B[k], sk);
@@ -5969,6 +6046,12 @@ function stepRecombination(dt) {
           // the next frame's recount: two hydroxyls captured in the same frame
           // would otherwise both be measured against the same free O.
           if (startsAnOH(B[i], B[k])) freeO--;
+          // The same for nitrogen, and for the same reason: two N2 captured in
+          // one frame were both measured against the same free count, and one
+          // too many formed — measured, a HIGH run stalled at 0.808 holding
+          // 2 NH3, 2 N2 and six hydrogens with nowhere to go.
+          if (nh3 && startsAnNN(B[i], B[k])) freeN -= 2;
+          if (nh3 && startsAnNH(B[i], B[k])) { freeN--; nh3.started++; }
           joins.push([B[i], B[k], els]);
           continue;
         }
@@ -6963,6 +7046,28 @@ let graphSmooth = 0.35;
 // longer sum to 1. The measured pair still does, and the bars still show it.
 let graphFieldsStart = 0;     // where the fields line begins, +/- of the chart
 let graphFieldsDelta = 0;     // how much it has moved by the far end
+
+// A REACTION MAY ADD A TILT OF ITS OWN, on top of the two dials.
+//
+// This exists for hydrazine and the reason is worth stating plainly, because it
+// is a drawn exaggeration and those have to be declared. Its drop is honest and
+// small: 452 kJ/mol against a hump of 5,181, because a rearrangement has to
+// break every bond it owns to gain a little, where a combustion breaks a few to
+// gain a lot. Measured as a share of the panel that is 3.8% against water's
+// 15.3% — four pixels, which is not a reading.
+//
+// The share is also SCALE-INVARIANT: raising the amount scales the drop and the
+// hump together and the fitted axis cancels both, so there is no honest spawn
+// that makes it bigger. Only the drawing can.
+//
+// So hydrazine is drawn with its product end pushed down by 5% of the panel,
+// which takes the drop to about 9% — plainly visible, and still plainly less
+// than water's 15%, so the ORDERING survives. The bars, the percentages and
+// every number in the audit are untouched; this moves pixels on one line.
+function fieldsDrawOffset(p) {
+  const tilt = currentReaction().graphTilt || 0;
+  return graphFieldsStart + p * (graphFieldsDelta + tilt);
+}
 const SMOOTH_MAX_PASSES = 20;
 const SMOOTH_W = 0.5;
 
@@ -8342,12 +8447,8 @@ function drawEnergyGraph() {
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
     : build(curveMotionKJ, kj => pyM(kj - motionZeroKJ()));
   // The graph's own offset and tilt on the fields line — see graphFieldsStart.
-  if (graphFieldsStart || graphFieldsDelta) {
-    const atP = [0, 0, 0.5, 1, 1];
-    fieldsPts.forEach((pt, n) => {
-      pt.y -= gH * (graphFieldsStart + atP[n] * graphFieldsDelta);
-    });
-  }
+  const atP = [0, 0, 0.5, 1, 1];
+  fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
 
   const stroke = (pts, col, glow, lw, blur, alpha) => {
     graphCtx.save();
@@ -8422,8 +8523,12 @@ function drawEnergyGraph() {
   // The markers read the MEASURED energy, not the predicted curve, so the
   // moment the world departs from the diagram — a hot bond holding energy the
   // curve knows nothing about — the dot sits off the line and says so.
+  // The fields marker carries the SAME drawn offset its line does. Without it a
+  // tilted line leaves the dot permanently beside the curve, which reads as a
+  // bug rather than as the "the world has departed from the diagram" the
+  // markers exist to show.
   for (const [y, col, glow] of [
-    [pyF(fieldsKJ() - fieldsZeroKJ), fieldsCol, fieldsCol],
+    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(progressNow), fieldsCol, fieldsCol],
     [pyM(motionKJ() - motionZeroKJ()), motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
@@ -8909,6 +9014,17 @@ function sizeReactionButton() {
 function setReaction(id, respawn = true) {
   if (!REACTIONS[id]) return;
   reaction = id;
+  // EVERY REACTION ASKS FOR ITS OWN AMOUNT, because a unit is not a fixed size:
+  // water's is 6 atoms and hydrazine's is 18, so the same x3 is three times the
+  // world. They all name one, because as soon as ANY of them did, the ones that
+  // did not were silently left on whatever the last reaction had set — picking
+  // hydrazine and then water quietly shrank the water world to a third.
+  const want = REACTIONS[id].amount;
+  if (want != null && want !== reactantAmount) {
+    reactantAmount = want;
+    const sl = document.getElementById('amountSlider');
+    if (sl) { sl.value = want; const v = document.getElementById('amountVal'); if (v) v.textContent = '\u00d7' + want; }
+  }
   applyReactantAmount(false);          // the reaction's unit, taken reactantAmount times
   const sel = document.getElementById('reactionPick');
   if (sel) sel.value = id;
