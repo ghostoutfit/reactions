@@ -8627,21 +8627,22 @@ function drawEnergyGraph() {
   const pyOne = (kj) => TOP + gH * (1 - kj / axisTop);
   const pyF = pyOne, pyM = pyOne;
 
-  // SLIDE A LINE INTO THE PANEL, NEVER SQUASH IT. The shared kJ-per-pixel is
-  // what makes the hump and the dip the same size on screen, so nothing here
-  // may rescale: this returns the smallest vertical shift that brings a
-  // polyline inside the band, and 0 when it is already there.
+  // NOTHING IS MOVED TO MAKE IT FIT, EITHER. Sliding a curve into the panel
+  // was tried and it is wrong for a different reason than clamping was: the
+  // shift depends on where the curve's lowest point lands, so turning the
+  // full-curve switch on — which is what puts a dip on the panel at all —
+  // MOVED THE FLAT KE LINE. A dial that is supposed to reveal the curve must
+  // not relocate the reading beside it.
   //
-  // A curve TALLER than the panel cannot be fitted by sliding, so it is
-  // centred and allowed to run over the edges. Both lines are mirrors, so they
-  // overflow by the same amount and what is on screen is still symmetric.
-  const fitShift = (pts) => {
-    let lo = Infinity, hi = -Infinity;
-    for (const pt of pts) { lo = Math.min(lo, pt.y); hi = Math.max(hi, pt.y); }
-    if (hi - lo > gH) return (TOP + TOP + gH) / 2 - (lo + hi) / 2;
-    if (lo < TOP)      return TOP - lo;
-    if (hi > TOP + gH) return TOP + gH - hi;
-    return 0;
+  // So each line is drawn at its true place and whatever falls outside the
+  // band is CLIPPED, not folded back in. A dip that runs off the bottom at a
+  // cold temperature is the honest picture: that world cannot pay for the
+  // barrier, which is the same thing the flat line failing to clear the dotted
+  // bar says.
+  const clipToBand = () => {
+    graphCtx.beginPath();
+    graphCtx.rect(0, TOP, W, gH);
+    graphCtx.clip();
   };
 
   // THROUGH THE THREE ANCHORS, ON A SPLINE — the same curve, drawn the same
@@ -8705,7 +8706,7 @@ function drawEnergyGraph() {
   // never a curve.
   const HELD_TOP = 0.55;        // the hottest held temperature, as a share of the bar
   function shownMotionKJ() {
-    if (graphAlwaysFull || !belowStartTemp()) return curveMotionKJ(0);
+    if (!belowStartTemp()) return curveMotionKJ(0);
     const rank = TEMP_RANK[reactionStartsAt()] || 3;
     const held = Math.max(1, rank - 1);                // the step below the gate
     const here = TEMP_LEVELS[tempLevel] || TEMP_LOW;
@@ -8714,9 +8715,20 @@ function drawEnergyGraph() {
   }
 
   const yM0 = pyOne(shownMotionKJ());
+
+  // THE FULL-CURVE SWITCH ADDS A CURVE; IT DOES NOT MOVE THE LINE. While the
+  // gate holds, the flat KE line is drawn compressed below the bar, and that
+  // is where it has to stay whether or not the rest of the curve is being
+  // shown — a tuning switch that relocated the reading beside it would make
+  // every setting judged against it suspect. So the curve is hung off the same
+  // baseline the stub uses, and the dip simply goes as far below the floor as
+  // it goes. That IS the reading at a cold temperature: this world cannot pay
+  // for the barrier, which is the same thing the flat line failing to clear
+  // the dotted bar says.
+  const heldDrop = belowStartTemp() ? shownMotionKJ() - motionDrawnKJ(0) : 0;
   const motionPts = cold
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
-    : build(motionDrawnKJ, pyOne);
+    : build(p => motionDrawnKJ(p) + heldDrop, pyOne);
   // PLACEMENT IS PER LINE; THE DROP IS SHARED — see fieldsDropOffset.
   //
   // Each line is placed by its own dial, so neither drags the other about. The
@@ -8734,16 +8746,10 @@ function drawEnergyGraph() {
     pt.y -= gH * (motionDrawStart - fieldsDropOffset(atP[n]));
   });
 
-  // ...and then each line is slid into the panel if it needs it. The ACTIVATION
-  // BAR takes motion's shift, because it is drawn on motion's scale and the
-  // reading is whether that line clears it — move one without the other and the
-  // comparison is about nothing.
-  const fShift = fitShift(fieldsPts), mShift = fitShift(motionPts);
-  fieldsPts.forEach(pt => { pt.y += fShift; });
-  motionPts.forEach(pt => { pt.y += mShift; });
 
   const stroke = (pts, col, glow, lw, blur, alpha) => {
     graphCtx.save();
+    clipToBand();
     graphCtx.globalAlpha = alpha;
     graphCtx.shadowBlur = LIGHT ? 0 : blur;
     graphCtx.shadowColor = glow;
@@ -8765,7 +8771,7 @@ function drawEnergyGraph() {
   // as a threshold on the REACTION rather than on this world's motion, which is
   // the one thing it is not.
   {
-    const yAct = pyOne(needKJ) + mShift;
+    const yAct = pyOne(needKJ);
     graphCtx.save();
     graphCtx.setLineDash([3, 3]);
     graphCtx.strokeStyle = motionCol;
@@ -8826,12 +8832,13 @@ function drawEnergyGraph() {
   // bug rather than as the "the world has departed from the diagram" the
   // markers exist to show.
   for (const [y, col, glow] of [
-    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown) + fShift,
+    [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown),
      fieldsCol, fieldsCol],
-    [(cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
-                   - gH * (motionDrawStart - fieldsDropOffset(pShown))) + mShift,
+    [cold ? yM0 : pyOne(totalKJ - drawnFromMeasured(fieldsKJ()))
+                  - gH * (motionDrawStart - fieldsDropOffset(pShown)),
      motionCol, motionGlow]]) {
     graphCtx.save();
+    clipToBand();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
     graphCtx.shadowColor = glow;
     graphCtx.fillStyle = col;
