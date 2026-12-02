@@ -4631,11 +4631,17 @@ function updateReactantEase() {
 // REACTANTS ONLY, like the ease it sits beside: a product is not what the
 // activation energy is about, and an intermediate is not a reactant.
 //
-// It ships at 2.4 for water and combustion — a bar at 3.17, set a quarter above
-// the hardest two hits MED can stack on one bond, so MED cannot start them — and
-// at 0.55 for the catalysed hydrazine, which is what puts it within reach of MED
-// where the other two need HIGH. See "The bar is set against the dose a hit
-// actually delivers" for where all three numbers come from.
+// IT IS SET IN THE TABLE AND THERE IS NO DIAL FOR IT. There was, and it wrote
+// whichever reaction happened to be loaded, which puts every dialled-in value
+// in `REACTIONS` one stray drag from being something else. These are measured
+// numbers; they belong beside the reaction they were measured for.
+//
+// Hydrogen and methane ship at 1.6, the uncatalysed road that
+// `ACTIVATION_UNCATALYSED` is named for and that the drawn barrier is scaled
+// against. Hydrazine ships at 0.55 — under a quarter of it — which is the
+// catalyst, and what puts it within reach of MED where the other two need
+// HIGH. Since `startsAt` holds MED shut by rule, these are free to be set
+// purely on how PROMPTLY a reaction starts once its temperature is pressed.
 function reactionActivation() {
   const a = currentReaction().activation;
   return a == null ? 1 : a;
@@ -9084,17 +9090,6 @@ function fillReactionPick() {
   sel.value = reaction;
 }
 
-// The activation dial shows the reaction you are on, for the same reason the
-// composition dials do: it writes that reaction's own number, so left stale it
-// would be a lie about the one on screen.
-function syncActivationSlider() {
-  const sl  = document.getElementById('devActEnergy');
-  const val = document.getElementById('devActEnergyVal');
-  const a = reactionActivation();
-  if (sl)  sl.value = a;
-  if (val) val.textContent = a.toFixed(2) + '\u00d7';
-}
-
 // The dev panel's composition dials, put back in step with `composition`. The
 // panel builds itself in an IIFE and may not exist at all, so this reaches for
 // the elements by id and does nothing if they are not there.
@@ -9245,7 +9240,6 @@ function setReaction(id, respawn = true) {
   if (sel) sel.value = id;
   syncReactionButton();
   syncCompositionSliders();
-  syncActivationSlider();
   if (respawn) spawnWorld();
   logAction('Reaction: ' + id);
 }
@@ -9664,17 +9658,10 @@ replayOnBox.addEventListener('change', () => {
       'burns, and how much room is left above and below its curve</div>' +
     row('devTakes', 'Reactant takes in',  0.05, 1, 0.05, reactantTakes,    '#ffd84d') +
     row('devPace',  'Judged by own pace', 0,    1, 0.05, reactantRelative, '#ffd84d') +
-    // Built from the live value, not a literal: the panel opens on whatever
-    // reaction is loaded, and setReaction only syncs this on a CHANGE -- so a
-    // hardcoded default was stale from the moment the shipped activation
-    // stopped being 1, which is exactly the lie syncActivationSlider exists to
-    // prevent.
-    row('devActEnergy', 'Activation x', 0.2, 2.5, 0.01, reactionActivation(), '#ffd84d') +
-    '<div style="opacity:0.45;font-size:10px;">THIS REACTION\u2019S activation ' +
-      'energy, as a multiple of the dial\u2019s own: what its reactants have to ' +
-      'take before a bond lets go. Water and combustion ship at 2.4 and need ' +
-      'HIGH; the catalysed hydrazine ships at 0.55 and goes at MED. It moves ' +
-      'when, never what \u2014 the bars and the curve are untouched</div>' +
+    // NO ACTIVATION DIAL. Each reaction's activation energy is a dialled-in
+    // number in REACTIONS, not something to be turned at run time: a slider on
+    // it writes whichever reaction happens to be loaded, so every value in the
+    // table is one stray drag from being something else.
     '<div style="opacity:0.45;font-size:10px;">how hard a hit counts for a ' +
       'REACTANT. TAKES IN is the share of each hit its bond keeps \u2014 lower ' +
       'breaks slower. OWN PACE judges the hit against how fast that molecule ' +
@@ -10028,11 +10015,6 @@ replayOnBox.addEventListener('change', () => {
               ? v.toFixed(1) + '\u00d7 \u2014 one buffer pixel per screen pixel'
               : v > 1 ? v.toFixed(1) + '\u00d7 the field buffer' : 'same as the sim');
   bind('devActivation', v => activationGuess = v, false, v => v.toFixed(2) + '\u00d7');
-  // Writes the CURRENT reaction's own activation, so the slider edits the
-  // reaction you are looking at rather than a global that would quietly
-  // re-tune the other two. Switching reaction re-reads it; see setReaction.
-  bind('devActEnergy', v => { currentReaction().activation = v; },
-       false, v => v.toFixed(2) + '\u00d7');
   bind('devFollowGlow', v => followGlow = v, false,
        v => v > 0 ? Math.round(v * 100) + '%' : 'off');
   const toroidCb = panel.querySelector('#devToroid');
