@@ -4770,6 +4770,40 @@ The bar chart's own values step from `5570/5282` to `5075/5777`, both summing to
 decimals, same body signature — and `totalKJ` drift is **0** over 20,000 steps and 0
 across playback.
 
+## The scrub bar: the whole reaction, draggable
+
+The replay clips are a second or two around one moment. The scrub bar under the line
+graph is the other thing worth seeing again — the run itself, from the temperature
+that set it off to the products. It sits under the graph because it is the same x
+axis read a different way: **the graph is where the reaction got to, the bar is when.**
+
+**Its two ends are the reaction's, not the recorder's.**
+
+- It starts at the press that **lifts the gate**, because that press is the cause of
+  everything that follows. Nothing is recorded below `startsAt` — measured, 0 frames
+  after 3 s at LOW.
+- Before the first bond goes it is a **rolling `STORY_PAD` window**, so however long
+  the world takes to catch, the recording opens 2 s before it does. Measured against
+  a deliberately stalled run (activation 6, no break in 60 s): the buffer sat at
+  exactly **2.00 s**, 61 frames, indefinitely.
+- It stops `STORY_PAD` after the last product forms. Measured tail: **2.02 s**.
+- Dropping back below the gate **before** anything has broken throws the recording
+  away — a run that never began is not what the bar is for. After a break it is kept,
+  because cooling a reaction down mid-flight is part of its story.
+
+**Sampled at `STORY_HZ` (30), not every frame.** A run is tens of seconds where a clip
+is two, and a frame holds a clone of every body. A 30 s run is ~900 frames, the same
+order as the clip buffer already carries, and scrubbing needs no more resolution than
+the eye does.
+
+**The bars follow the scrub**, through the same `energyBodies()` swap the replay clips
+use — so this needed no new plumbing, only a second caller. Measured across one
+recorded run: fields 4899 (reactants) → **8537** at the midpoint, where everything is
+in pieces → 3444 (six waters), with the bar chart stepping with it.
+
+Leaving Reactions while scrubbing returns to the live world first, or the other tab
+would be handed a held one.
+
 ### The playback dial opens at 0.85
 
 15% towards the turtle. The world moves at the speed the physics says; this is

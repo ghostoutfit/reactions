@@ -634,6 +634,46 @@
     background: rgba(26,110,255,0.04);
   }
   #energyGraphBox.visible { display: flex; }
+
+  /* The scrub row. Fixed-width buttons either side of a flexible track, so
+     nothing moves as the label or the frame count changes. */
+  #scrubRow {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 6px;
+  }
+  #scrubRow.visible { display: flex; }
+  .scrub-btn {
+    flex: 0 0 auto;
+    min-width: 34px; height: 22px;
+    font: inherit; font-size: 11px; font-weight: 700;
+    color: #cfe0ff;
+    background: rgba(26,110,255,0.14);
+    border: 1px solid rgba(26,110,255,0.4);
+    border-radius: 4px;
+    cursor: pointer; padding: 0 7px;
+  }
+  .scrub-btn:hover:not(:disabled) { background: rgba(26,110,255,0.3); }
+  .scrub-btn:disabled { opacity: 0.35; cursor: default; }
+  .scrub-live { min-width: 42px; }
+  .scrub-live.on { background: rgba(255,45,120,0.25); border-color: rgba(255,45,120,0.6); color: #ffd3e2; }
+  #scrubBar {
+    flex: 1 1 auto; min-width: 40px; height: 4px;
+    -webkit-appearance: none; appearance: none;
+    background: rgba(26,110,255,0.25); border-radius: 2px; outline: none;
+  }
+  #scrubBar:disabled { opacity: 0.35; }
+  #scrubBar::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: #6fb4ff; cursor: pointer;
+    box-shadow: 0 0 6px rgba(26,110,255,0.8);
+  }
+  #scrubBar::-moz-range-thumb {
+    width: 12px; height: 12px; border: none; border-radius: 50%;
+    background: #6fb4ff; cursor: pointer;
+  }
   #energyPercents {
     display: none;
     flex: 1;
@@ -1044,6 +1084,14 @@
     <div id="energyMain">
       <div id="energyGraphBox">
         <canvas id="energyGraph" width="100" height="110"></canvas>
+        <!-- The whole run, scrubbable. Sits under the graph because it is the
+             same x axis read a different way: the graph is where the reaction
+             got to, this is when. -->
+        <div id="scrubRow">
+          <button id="scrubPlay" class="scrub-btn" title="play the reaction back">&#9654;</button>
+          <input id="scrubBar" type="range" min="0" max="0" step="1" value="0" disabled>
+          <button id="scrubLive" class="scrub-btn scrub-live" title="back to the live world">LIVE</button>
+        </div>
       </div>
     </div>
     <div id="energyReadout">
@@ -3723,6 +3771,8 @@ function spawnWorld() {
   // whatever happens to be handed the same uid later.
   followUid = 0;
   forgetReplay();
+  // A new world is a new run: the recorded reaction belonged to the old one.
+  if (typeof storyReset === 'function') storyReset();
   world.bodies = [];
   world.breaking.length = 0;
   world.time = 0;
@@ -6683,6 +6733,23 @@ function worldLoop(now) {
   // THE SIM HOLDS WHILE THE CLIP RUNS. Nothing steps, nothing is recorded, and
   // the world is exactly where it was when the replay ends — the clip is a
   // recording, so there is nothing for the physics to catch up on.
+  // SCRUBBING HOLDS THE WORLD, exactly as a clip does. The frames are a
+  // recording, so there is nothing for the physics to catch up on afterwards.
+  if (story.scrub) {
+    if (story.playing) {
+      story.idx += rawDt * STORY_HZ;
+      if (story.idx >= story.frames.length - 1) {
+        story.idx = story.frames.length - 1;
+        story.playing = false;
+        syncScrub();
+      }
+      syncScrubValue();
+    }
+    storyShow(story.idx);
+    drawBarChart();
+    return;
+  }
+
   if (replay.playing) {
     // THE HEAVIEST TIER, for the length of the clip. The physics is stopped, so
     // the budget the sub-steps and the collision pass normally take is free,
@@ -6717,6 +6784,7 @@ function worldLoop(now) {
   // before the draw, so the replay a moment triggers starts on the next frame
   // rather than a frame late.
   if (running) recordReplay(dt);
+  if (running) recordStory(dt);
   if (replay.playing) { stepReplay(0); drawBarChart(); return; }
   drawWorld();
   drawBarChart();
@@ -7806,6 +7874,124 @@ function stepReplay(dtWall) {
   world.bodies = live;
 }
 
+// ═══ THE WHOLE REACTION, SCRUBBABLE ═════════════════════════════════════════
+//
+// The replay clips are a second or two around one moment. This is the other
+// thing you want to look at again: the run itself, from the temperature that
+// set it off to the products, on a bar you can drag.
+//
+// WHERE IT STARTS AND STOPS is not "when recording was switched on" — it is the
+// reaction's own two ends. Recording begins at the press that LIFTS THE GATE,
+// because that press is the cause of everything that follows; it keeps only the
+// last STORY_PAD seconds before the first bond actually goes, because the gap
+// between pressing and the first break is dead air of no fixed length; and it
+// stops STORY_PAD seconds after the last product forms. What is left is the
+// reaction and a breath either side of it.
+//
+// SAMPLED AT STORY_HZ, not every frame. A run is tens of seconds where a clip
+// is two, and the frames hold a clone of every body; at 30 Hz a 30-second run
+// is about 900 frames, which is the same order as the clip buffer already
+// carries. Scrubbing does not need more resolution than the eye does.
+const STORY_PAD = 2;      // seconds kept before the first break and after the end
+const STORY_HZ  = 30;     // samples a second
+
+const story = {
+  frames: [], t: 0, acc: 0,
+  recording: false, done: false,
+  firstBreak: null, complete: null,
+  scrub: false, playing: false, idx: 0,
+};
+
+function storyFrameNow() {
+  return {
+    t: story.t,
+    total: totalKJ,
+    bodies: world.bodies.map(b => {
+      const c = Object.assign({}, b);
+      c.atoms = b.atoms.map(a => Object.assign({}, a));
+      return c;
+    }),
+  };
+}
+
+function storyReset() {
+  story.frames.length = 0;
+  story.t = 0; story.acc = 0;
+  story.recording = false; story.done = false;
+  story.firstBreak = null; story.complete = null;
+  story.scrub = false; story.playing = false; story.idx = 0;
+  replayShown = null;
+  if (typeof syncScrub === 'function') syncScrub();
+}
+
+function recordStory(dt) {
+  if (story.done || story.scrub) return;
+
+  // BELOW THE GATE THERE IS NOTHING TO RECORD. Dropping back to a temperature
+  // that cannot start the reaction throws away what was collected, because a
+  // run that never began is not the run this bar is for — unless a bond has
+  // already gone, in which case the reaction IS under way and cooling it down
+  // is part of the story.
+  if (belowStartTemp()) {
+    if (story.recording && story.firstBreak === null) storyReset();
+    return;
+  }
+
+  if (!story.recording) {
+    story.recording = true;
+    story.t = 0; story.acc = 0;
+    story.frames.length = 0;
+  }
+
+  story.t += dt;
+  story.acc += dt;
+  const step = 1 / STORY_HZ;
+  while (story.acc >= step) { story.acc -= step; story.frames.push(storyFrameNow()); }
+
+  if (story.firstBreak === null && breakCount > 0) story.firstBreak = story.t;
+
+  // Before anything has broken this is a rolling window, so however long the
+  // world takes to catch, the recording opens STORY_PAD seconds before it does.
+  if (story.firstBreak === null) {
+    while (story.frames.length > 1 && story.frames[0].t < story.t - STORY_PAD) story.frames.shift();
+  }
+
+  if (story.complete === null && reactionProgress() >= 0.999) story.complete = story.t;
+  if (story.complete !== null && story.t > story.complete + STORY_PAD) {
+    story.recording = false;
+    story.done = true;
+    syncScrub();
+  }
+}
+
+// Draw one recorded frame. The same swap the replay uses, so the bar chart and
+// the percentages follow the frame too — see `energyBodies`.
+function storyShow(i) {
+  const n = story.frames.length;
+  if (!n) return;
+  const f = story.frames[Math.max(0, Math.min(n - 1, Math.round(i)))];
+  const live = world.bodies;
+  world.bodies = f.bodies;
+  replayShown = f.bodies;
+  replayShownTotal = f.total;
+  drawWorld();
+  world.bodies = live;
+}
+
+function storyEnter(i) {
+  if (!story.frames.length) return;
+  story.scrub = true;
+  story.idx = Math.max(0, Math.min(story.frames.length - 1, i));
+  syncScrub();
+}
+
+function storyLive() {
+  story.scrub = false;
+  story.playing = false;
+  replayShown = null;
+  syncScrub();
+}
+
 // ── The atom's own graph ────────────────────────────────────────────────────
 function drawAtomGraph(t) {
   const body = t.body, i = t.i, el = body.atoms[i].el;
@@ -8801,12 +8987,57 @@ function setGraphShown(on) {
   // Showing or hiding the graph changes the energy bar's height, which moves
   // the bottom wall. Without this the world keeps its old box and leaves a gap.
   restretchWorld();
+  syncScrub();
 }
 function updateGraphBtn() { setGraphShown(graphShown); }
 
 document.getElementById('energyGraphToggle').addEventListener('click', () => {
   setGraphShown(!graphShown);
 });
+
+// ── The scrub bar ───────────────────────────────────────────────────────────
+// Looked up per call rather than held in consts: `storyReset` runs from
+// `spawnWorld`, which is reached during init before any const down here has
+// been initialised, and a const read in its dead zone throws.
+function syncScrubValue() {
+  const bar = document.getElementById('scrubBar');
+  if (bar) bar.value = Math.round(story.idx);
+}
+
+function syncScrub() {
+  const row = document.getElementById('scrubRow');
+  const bar = document.getElementById('scrubBar');
+  const play = document.getElementById('scrubPlay');
+  const live = document.getElementById('scrubLive');
+  if (!row || !bar || !play || !live) return;
+  const n = story.frames.length;
+  // Reactions only, and only with the graph open, because it sits under it.
+  row.classList.toggle('visible', reactionsOn() && graphShown);
+  bar.max = Math.max(0, n - 1);
+  bar.disabled = n < 2;
+  play.disabled = n < 2;
+  play.innerHTML = story.playing ? '&#10073;&#10073;' : '&#9654;';
+  live.classList.toggle('on', story.scrub);
+  live.disabled = !story.scrub;
+  if (!story.scrub) bar.value = Math.max(0, n - 1); else syncScrubValue();
+}
+
+document.getElementById('scrubBar').addEventListener('input', (e) => {
+  story.playing = false;
+  storyEnter(+e.target.value);
+});
+
+document.getElementById('scrubPlay').addEventListener('click', () => {
+  if (!story.frames.length) return;
+  if (story.playing) { story.playing = false; syncScrub(); return; }
+  // From the top if it is sitting at the end, which is what a second press of
+  // a finished playback should obviously do.
+  if (!story.scrub || story.idx >= story.frames.length - 1) storyEnter(0);
+  story.playing = true;
+  syncScrub();
+});
+
+document.getElementById('scrubLive').addEventListener('click', storyLive);
 
 // THE BUTTON IS ONLY THERE WHEN IT CAN DO SOMETHING. It appears with FOLLOW ONE
 // ATOM, since a clip is a clip of the followed atom and there is nothing to
@@ -10643,6 +10874,9 @@ function applyTab(tab) {
   document.getElementById('bondControls').style.display = bondTab.on ? '' : 'none';
   document.getElementById('sandboxControls').style.display = sandbox.on ? '' : 'none';
   document.getElementById('energyBar').style.display = tab === 'reactions' ? '' : 'none';
+  // Leaving Reactions while scrubbing would hand the other tab a held world.
+  if (tab !== 'reactions' && story.scrub) storyLive();
+  syncScrub();
   if (bondTab.on) {
     setRunning(false);
     bondTabReset();
