@@ -284,6 +284,16 @@
   }
 
   .temp-btn { width: 58px; text-align: center; white-space: nowrap; }
+  /* LOCKED ONCE THE REACTION HAS STARTED. Greyed rather than hidden, so the
+     group keeps its size and the setting the run is at is still readable —
+     the active one holds its colour and only the two you can no longer take
+     are dimmed. */
+  .temp-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+    pointer-events: none;
+  }
+  .temp-btn:disabled.active { opacity: 0.75; }
 
   /* ========================================
      BUTTON GROUPS — stacked option pickers
@@ -3908,6 +3918,7 @@ function spawnWorld() {
   spinCapHits = 0; floorTopUps = 0; energyCreated = 0; fieldsReturned = 0;
   breakCount = 0; vibPeak = 0; breakCostPaid = 0;
   joinCount = 0; recombLatched = false;
+  syncTempButtons();            // a new run opens the temperature back up
   pullEnter.clear();            // no pair from the old world is still in range
   resetEnergyTrace();
   updateSpeciesCounters();
@@ -5372,6 +5383,7 @@ function breakBody(b) {
 
   world.bodies.splice(idx, 1, ...made);
   breakCount++;
+  if (breakCount === 1) syncTempButtons();   // the run is committed; see above
   return made;
 }
 
@@ -9571,6 +9583,26 @@ document.getElementById('qualitySelect').addEventListener('change', function () 
 document.querySelectorAll('.temp-btn').forEach(btn => {
   btn.addEventListener('click', () => setTemperature(btn.dataset.temp));
 });
+
+// ─── THE TEMPERATURE LOCKS ONCE THE REACTION IS UNDER WAY ────────────────────
+//
+// Changing it mid-reaction puts the panel in a state nothing else accounts
+// for: the drawn KE line is placed per temperature, the reaction's own heat
+// show is referenced to its start temperature, and the scrub recording treats
+// dropping below the gate as a thing that can only happen before the first
+// break. All three are written for a run that picks a temperature and keeps
+// it, which is also what a run IS — you set the conditions, then you watch.
+//
+// THE LOCK IS THE FIRST BREAK, not the press. Pressing HIGH and watching
+// nothing happen is a legitimate thing to do and must stay undoable; it is
+// the bond actually going that commits the run. RESET and a new reaction both
+// respawn, which clears `breakCount` and opens the buttons again — that is
+// the way back, and it is the honest one, because what it gives you is a new
+// run rather than a changed one.
+function syncTempButtons() {
+  const lock = breakCount > 0;
+  document.querySelectorAll('.temp-btn').forEach(b => { b.disabled = lock; });
+}
 
 // STRONG PRODUCTS IS ALWAYS ON NOW, and its switch is a dev checkbox rather
 // than a toolbar button. It was measured at 100% hold on both reactions and
