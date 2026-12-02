@@ -4933,12 +4933,46 @@ cold world is one state at one energy: there is no hump in it, because nothing c
 one. So it is drawn only across the flat reactant stretch and stops where the reaction
 would have begun.
 
-**And a dotted line for the bar it is not clearing.** Fixed, horizontal, running
-exactly as far as the stub — carried across the whole panel it read as a threshold on
-the *reaction* rather than on this world's motion, which is the one thing it is not.
-Its height is the motion this same world carries at the temperature the reaction
-starts at, so it is a property of the reaction and does not move when the temperature
-does. **The gap between the stub and the line is the activation energy.**
+**And a dotted line for the bar it has to clear — the ACTIVATION ENERGY.** That is
+the hump: how far energy in fields climbs from the reactants to the peak where every
+atom is free. Because the total is a constant, it is also exactly **how far energy of
+motion has to dip** to pay for it — so it belongs on the motion scale, in motion's
+red, measured up from the bottom of the axis. A world whose motion is below the hump
+cannot dip that far without going negative, which is the reading: **watch for the flat
+motion line to clear the dotted one.**
+
+It is fixed — a property of the reaction's bonds — so the flat line rises towards it
+as the world is heated rather than the bar moving.
+
+**Both are measured unshifted**, from true zero. The running motion axis has a raised
+zero and the hump does not; subtracting it from one and not the other compared a
+shifted quantity with an unshifted one and put combustion's flat line above its bar at
+LOW, where nothing happens.
+
+#### Where it agrees with the world, and where it does not
+
+| | LOW | MED | HIGH |
+| --- | --- | --- | --- |
+| water | agrees | **clears, but inert** | agrees |
+| combustion | agrees | **clears, but inert** | agrees |
+| hydrazine | agrees | **reacts without clearing** | agrees |
+
+**LOW and HIGH agree in all three.** Every disagreement is at MED, and each is a
+deliberate decision rather than a drawing fault:
+
+- Water and combustion clear the bar at MED on *average* energy and still do nothing,
+  because `startsAt` clamps them. That is the honest cost of the clamp — the line
+  makes it visible. It is also not wrong as chemistry: having enough energy on average
+  is not the same as having it concentrated in one collision, which is what a barrier
+  actually asks for.
+- Hydrazine reacts at MED **below** its own bar, which is what a catalyst IS — a
+  cheaper path than the barrier the bonds alone would set. Drawing the bar at its
+  catalysed height instead (scaling by `reactionActivation()`) would make this one
+  agree; the two clamped cases would not.
+
+Measured with the temperature set BEFORE the spawn — set it after and `totalKJ` stays
+anchored to the previous world, which read combustion's LOW motion as 23,908 against
+a true 3,714.
 
 **While cold the motion axis is fitted to those two readings, and starts at ZERO.**
 The running axis is fitted to the reaction's dip at the current temperature, and the
@@ -4947,13 +4981,9 @@ the activation line landed **three panel-heights above the top** and pinned to t
 ceiling, which says nothing. Cold, the only two things on that axis are the stub and
 the bar, so fitting to them is free and makes the comparison the point of the picture:
 
-| | stub sits at | activation line |
-| --- | --- | --- |
-| LOW | 9% of the panel | 85% |
-| MED | **38%** | 85% |
-
-So MED is visibly four times closer and still plainly under the line. Fields is
-untouched by any of this — it has an axis of its own.
+Both readings are in the `max()` that sets the axis top, so the picture still works
+when motion is the larger of the two — which at MED it is. Fields is untouched by any
+of this; it has an axis of its own.
 
 ### A cold world draws a flat line — SUPERSEDED
 
