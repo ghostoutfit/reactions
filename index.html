@@ -4605,9 +4605,49 @@ function returnFieldEnergy(b, amount) {
 // that is going to go, and a single bond has one level wherever it sits. Taking
 // the maximum would hand that single the double's second level, which belongs
 // to a bond that is not breaking.
+// HOW MANY COLLISIONS A REACTANT BOND MAY STACK, over and above its order.
+//
+// SHIPS AT 1, ITS OWN NO-OP. It is here because it is the one lever that moves
+// HIGH's starting tail, and because what it costs is worth writing down.
+//
+// At 1 — one hit's worth for a single bond — the ladder between the temperature
+// buttons is carried almost entirely by the SIZE of the biggest hit, which goes
+// as T². The RATE of hits goes as T as well, and at a cap of one the rate has
+// nowhere to express itself: a second hit must resolve the bond or be handed
+// back, so a thousand ordinary hits a second count for no more than two.
+//
+// Deeper, the level a bond settles at is about dose × rate × VIB_TAU, which
+// goes as T³, so HIGH gains more than MED does. It genuinely fixes the tail —
+// and it unblocks MED at the same time, which is the thing it cannot do.
+// Measured from the TEMPERATURE PRESS (see the note below on why that is the
+// only honest clock), water and combustion:
+//
+//   stack  activation   HIGH over 2 s      MED broke (must be 0)
+//     1       2.4       water 1/10,  comb 3/10      0/4
+//     3       2.4       water 0/12,  comb 1/12      3/4   <- MED leaks
+//     3       3.0       comb 5/16                   2/4   <- and still leaks
+//     4       3.0       comb 3/16                   3/4
+//     4       3.5       comb 4/16                   1/4
+//
+// No setting does both. Raising the bar to re-block MED costs HIGH its prompt
+// start at about the same rate as the deeper stack bought it, which is what
+// "the two temperatures are not far enough apart" looks like from the outside.
+//
+// MEASURE IT FROM THE PRESS. An earlier pass ran the temperature ramp to
+// completion and started the clock after it, which scored every run that broke
+// DURING the ramp as a run that never broke at all — and produced a confident,
+// entirely false picture of a bimodal failure. The ramp is part of the wait the
+// user is timing, so it belongs inside the measurement.
+//
+// REACTANTS ONLY, like every other dial the temperature buttons are tuned on. A
+// product stores nothing under STRONG PRODUCTS, and an intermediate is not what
+// a temperature button is being set against.
+let reactantStack = 1;
+
 function bondLevels(b) {
   const bd = breakableBond(b);
-  return bd ? bondOrderOf(b, bd) : 1;
+  const o  = bd ? bondOrderOf(b, bd) : 1;
+  return isReactant(b) ? o * reactantStack : o;
 }
 
 // A bond holds at most `bondLevels(b)` collisions' worth of energy.

@@ -5764,6 +5764,45 @@ predicts from a nominal peak dose of 0.62 at Low. A graph promising a reaction
 to a world where nothing is happening is worse than either answer alone, so the
 bar goes above the prediction too.
 
+### HIGH's starting tail, and why it is not a tuning problem
+
+Asked for: never more than 2 seconds from hitting the target temperature to the
+first break. Measured from the press — median **0.4 s**, which is not the complaint.
+The complaint is the **tail**: with the shipped mechanism, water at HIGH exceeded 2 s
+in 1 run of 10 (one at 21 s) and combustion in **3 of 10**, which never started at
+all inside 30 s.
+
+**Measure it from the press.** An earlier pass ran the ramp to completion and started
+the clock after it, which scored every run that broke *during* the ramp as a run that
+never broke — and produced a confident, entirely false picture of bimodal failure.
+The ramp is part of the wait being timed, so it belongs inside the measurement. The
+same mistake is why "6/6 within 0.4 s" was once recorded for activation 2.4; it does
+not reproduce.
+
+`reactantStack` is the one lever that moves the tail, and **it cannot be used**,
+because it unblocks MED by the same mechanism:
+
+| stack | activation | HIGH over 2 s | MED broke (must be 0) |
+| --- | --- | --- | --- |
+| **1 (ships)** | 2.4 | water 1/10, comb 3/10 | 0/4 |
+| 3 | 2.4 | water 0/12, comb 1/12 | **3/4** |
+| 3 | 3.0 | comb 5/16 | **2/4** |
+| 4 | 3.0 | comb 3/16 | **3/4** |
+| 4 | 3.5 | comb 4/16 | 1/4 |
+
+At a cap of one hit the ladder is carried by the SIZE of the biggest hit (∝T²) and
+the hit RATE (∝T) has nowhere to express itself. Deeper, the settled level goes as
+dose × rate × `VIB_TAU` ∝ T³, so HIGH gains more than MED — but not enough. Raising
+the bar to re-block MED costs HIGH its prompt start at about the rate the deeper
+stack bought it. **No setting does both**, and eight-run samples are not enough to
+tell these apart: stack 3 / activation 3.0 read 0 bad on 8 runs and 5/16 on sixteen.
+
+The principled fix is a sharper discriminator rather than a higher bar — an
+Arrhenius-style per-collision cutoff, where a hit below some fraction of the
+threshold deposits nothing and is handed back as motion. The share of hits clearing
+a cutoff falls off far more steeply with temperature than their mean size does, which
+is the separation this ladder is missing. Not built.
+
 ### The ladder, measured
 
 | | Low | Med | High |
