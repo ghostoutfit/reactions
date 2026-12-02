@@ -8424,10 +8424,37 @@ function drawEnergyGraph() {
   // what lets the mirror be visible at all: motion is `totalKJ` less fields and
   // five times its size, so on one shared axis the dip would be a wobble at the
   // top of the frame.
-  const fa = fieldsAxisRange(), ma = motionAxisRange();
-  const fSpan = Math.max(1, fa.hi - fa.lo), mSpan = Math.max(1, ma.hi - ma.lo);
-  const pyF = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, (kj - fa.lo) / fSpan)));
-  const pyM = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, (kj - ma.lo) / mSpan)));
+  // ONE LINEAR SCALE FOR BOTH LINES, FROM TRUE ZERO, FIXED AT SPAWN.
+  //
+  // This is forced, and it took three wrong axes to see why. The total is a
+  // constant, so every kJ the fields line climbs is a kJ the motion line falls.
+  // That is only VISIBLE if the two share one kilojoule-per-pixel — on separate
+  // fitted axes the hump and the dip are different sizes on screen and the
+  // mirror, which is the whole claim, cannot be read. A root axis breaks it
+  // worse: it is not even linear, so a dip and a hump of the same energy are
+  // different heights depending on where on the panel they happen to sit.
+  //
+  // And the ACTIVATION ENERGY is that same quantity a third time — the height
+  // of the bump, the depth of the dip, and the height of the dotted line above
+  // the axis floor are one number. On one linear scale they are drawn the same
+  // size automatically, which is the only way that reads as one fact rather
+  // than three coincidences.
+  //
+  // FIXED AT SPAWN, from `curveTotalHiKJ`, so nothing on the panel moves when
+  // the temperature does — the motion line rises through a frame that is
+  // holding still, which is what makes the crossing worth watching for.
+  //
+  // The cost is real and is the right one to pay: motion at HIGH is several
+  // times the whole fields range, so sharing a scale with it leaves the fields
+  // curve smaller than it was on an axis of its own. Symmetry is what the panel
+  // is FOR; a big hump that cannot be compared with its own dip is decoration.
+  const motionAtHigh = Math.max(1, curveTotalHiKJ - curveReactKJ);
+  // 1.35 of headroom: `totalKJ` creeps above its spawn anchor as the ramp
+  // delivers, and at 1.2 hydrazine's HIGH line reached 99.3% of the panel and
+  // was one nudge from sitting flat on the ceiling.
+  const axisTop = Math.max(1, Math.max(motionAtHigh, curveFreeKJ) * 1.35);
+  const pyOne = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, kj / axisTop)));
+  const pyF = pyOne, pyM = pyOne;
 
   // THROUGH THE THREE ANCHORS, ON A SPLINE — the same curve, drawn the same
   // way, as the one an atom's own graph draws. Sampling the piecewise-linear
@@ -8461,37 +8488,47 @@ function drawEnergyGraph() {
   // and stops where the reaction would have begun.
   const cold = !reactionCanStart();
 
-  const fieldsPts = build(curveFieldsKJ, kj => pyF(kj - fieldsZeroKJ));
+  // Drawn at their TRUE kilojoules on the shared axis — no per-line zero shift,
+  // because a shift is a different origin and two lines with different origins
+  // cannot be read against each other.
+  const fieldsPts = build(curveFieldsKJ, pyOne);
 
-  // THE ACTIVATION ENERGY IS THE HUMP: how far energy in fields climbs from the
-  // reactants to the peak where every atom is free. That is what has to be paid
-  // to pull the reactants apart, and because the total is a constant it is also
-  // exactly how far ENERGY OF MOTION has to dip to pay it. So it belongs on the
-  // motion scale, in motion's red, measured up from the bottom of the axis —
-  // and the reading is whether this world's flat motion line clears it. A world
-  // whose motion is below the hump cannot dip that far without going negative.
+  // THE ACTIVATION ENERGY, THREE TIMES OVER. It is the height of the fields
+  // bump, the depth of the motion dip, and the height of this dotted line above
+  // the axis floor — one number, and on one linear scale all three come out the
+  // same size on screen without being made to.
   //
-  // WHILE COLD THE MOTION AXIS IS FITTED TO ITS OWN TWO READINGS, starting at
-  // ZERO, because the running axis is fitted to the reaction's dip at the
-  // current temperature and the hump does not fit on it — measured, the line
-  // landed three panel-heights above the top and pinned to the ceiling, which
-  // says nothing. Cold, the only two things on this axis are the flat line and
-  // the bar, so fitting to them is free. Both are in the max() so the picture
-  // still works when motion is the larger of the two. Fields is untouched — it
-  // has an axis of its own.
-  // BOTH UNSHIFTED. The cold axis runs from TRUE zero, so the raised zero the
-  // running motion axis uses has no business here — subtracting it from one of
-  // the two and not the other compared a shifted quantity with an unshifted one
-  // and put combustion's flat line above its bar at LOW, where nothing happens.
+  // The reading is whether the flat motion line clears it, and that is the same
+  // statement as "the dip would not go below zero": a world with less motion
+  // than the barrier cannot pay for it.
   const needKJ = drawnBarrierKJ();
-  const nowKJ  = curveMotionKJ(0);
-  const coldHi = Math.max(1, Math.max(needKJ, nowKJ) * 1.18);
-  const pyCold = (kj) => TOP + gH * (1 - Math.max(0, Math.min(1, kj / coldHi)));
 
-  const yM0 = cold ? pyCold(nowKJ) : pyM(curveMotionKJ(0) - motionZeroKJ());
+  // WHAT THE MOTION LINE IS DRAWN AT, which while the gate holds is not what it
+  // is. A world held below its reaction's own temperature must not be shown
+  // with more motion than the barrier it is failing to clear — a red line above
+  // the dotted one says "this should be going" about a world that is
+  // deliberately inert, which is the clamp contradicting itself in public.
+  //
+  // So while the gate holds, the drawn motion is compressed to land the hottest
+  // held temperature below the bar and every colder one in proportion. The
+  // ordering survives, and the moment the gate lifts the compression is gone
+  // and the line is true — which is also the only state in which the dip is
+  // drawn, so SYMMETRY IS NEVER COMPROMISED: it is a flat stub that is nerfed,
+  // never a curve.
+  const HELD_TOP = 0.55;        // the hottest held temperature, as a share of the bar
+  function shownMotionKJ() {
+    if (!belowStartTemp()) return curveMotionKJ(0);
+    const rank = TEMP_RANK[reactionStartsAt()] || 3;
+    const held = Math.max(1, rank - 1);                // the step below the gate
+    const here = TEMP_LEVELS[tempLevel] || TEMP_LOW;
+    const rel  = Math.min(1, (here / held) * (here / held));   // energy goes as T²
+    return needKJ * HELD_TOP * rel;
+  }
+
+  const yM0 = pyOne(shownMotionKJ());
   const motionPts = cold
     ? [{ x: pxL, y: yM0 }, { x: px(0), y: yM0 }]
-    : build(curveMotionKJ, kj => pyM(kj - motionZeroKJ()));
+    : build(curveMotionKJ, pyOne);
   // The graph's own offset and tilt on the fields line — see graphFieldsStart.
   const atP = [0, 0, 0.5, 1, 1];
   fieldsPts.forEach((pt, n) => { pt.y -= gH * fieldsDrawOffset(atP[n]); });
@@ -8518,8 +8555,8 @@ function drawEnergyGraph() {
   // It runs exactly as far as the stub. Carried across the whole panel it read
   // as a threshold on the REACTION rather than on this world's motion, which is
   // the one thing it is not.
-  if (cold) {
-    const yAct = pyCold(needKJ);
+  {
+    const yAct = pyOne(needKJ);
     graphCtx.save();
     graphCtx.setLineDash([3, 3]);
     graphCtx.strokeStyle = motionCol;
@@ -8534,11 +8571,13 @@ function drawEnergyGraph() {
     graphCtx.fillStyle = motionCol;
     graphCtx.font = '700 7px Lexend, sans-serif';
     graphCtx.textAlign = 'left';
-    // Below the line if there is no room above it, so it can never be clipped
-    // off the top of the panel.
-    const above = yAct - TOP > 11;
-    graphCtx.textBaseline = above ? 'bottom' : 'top';
-    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + (above ? -3 : 3));
+    // BELOW the line, always. Above it, it sat on the fields curve — which on
+    // its own axis can be at any height and frequently is at this one — and two
+    // lines of different colours through the same words is unreadable. There is
+    // always room below: the held motion line is at most 45% of the bar's own
+    // height, so the clear space under the bar never falls below half of it.
+    graphCtx.textBaseline = 'top';
+    graphCtx.fillText('ACTIVATION ENERGY', pxL, yAct + 3);
     graphCtx.restore();
   }
 
@@ -8579,7 +8618,7 @@ function drawEnergyGraph() {
   // markers exist to show.
   for (const [y, col, glow] of [
     [pyF(fieldsKJ() - fieldsZeroKJ) - gH * fieldsDrawOffset(pShown), fieldsCol, fieldsCol],
-    [pyM(motionKJ() - motionZeroKJ()), motionCol, motionGlow]]) {
+    [cold ? yM0 : pyOne(motionKJ()), motionCol, motionGlow]]) {
     graphCtx.save();
     graphCtx.shadowBlur = LIGHT ? 0 : 10;
     graphCtx.shadowColor = glow;

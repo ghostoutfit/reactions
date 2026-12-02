@@ -4918,6 +4918,45 @@ where it started. At a start of 0.35 that ran off the bottom of the panel at
 panel rather than 0.51 — and the motion dip shrinks with it, since the dip is
 the hump.
 
+### ONE LINEAR SCALE FOR BOTH LINES — symmetry is the whole point
+
+The total is a constant, so every kJ the fields line climbs is a kJ the motion line
+falls. **That is only visible if the two share one kilojoule-per-pixel.** On separate
+fitted axes the hump and the dip come out different sizes and the mirror — which is
+the claim the panel exists to make — cannot be read. A square-root axis breaks it
+worse: it is not even linear, so equal energies draw as different heights depending on
+where on the panel they land.
+
+And the **activation energy is that same quantity a third time**: the height of the
+bump, the depth of the dip, and the height of the dotted line above the axis floor are
+one number. On one linear scale they come out the same size without being made to,
+which is what makes them read as one fact rather than three coincidences. Measured:
+
+| | hump | dip | activation bar |
+| --- | --- | --- | --- |
+| hydrogen | 10.8% | 10.8% | **10.8%** |
+| methane | 26.8% | 26.8% | **26.8%** |
+| hydrazine | 44.2% | 44.2% | 15.2% |
+
+Hydrazine's bar is deliberately *below* its own hump — that is the catalyst, and the
+one place the three readings are meant to differ.
+
+**Fixed at spawn** from `curveTotalHiKJ`, so nothing on the panel moves when the
+temperature does: the motion line rises through a frame that is holding still, which
+is what makes the crossing worth watching for. `motionAtTemp` cannot be used for this
+— it scales the world's CURRENT motion, so it drifts as bonds break and it slid the
+bar from 13% of the panel to 19% between LOW and HIGH.
+
+**No per-line zero shift.** Two lines with different origins cannot be read against
+each other.
+
+**The cost, and it is the right one to pay:** motion at HIGH is several times the
+whole fields range, so sharing a scale with it leaves the fields hump smaller than it
+was on an axis of its own — about 11% of the panel for hydrogen. A big hump that
+cannot be compared with its own dip is decoration. (The alternative is to draw motion
+with an offset rather than at its true height, which buys amplitude and costs the
+literal "the flat line clears the bar" reading.)
+
 ### A cold world: fields keeps its curve, motion gets a stub and a bar
 
 The two lines say different things below the gate, so they are drawn differently.
