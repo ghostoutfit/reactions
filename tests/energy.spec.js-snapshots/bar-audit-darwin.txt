@@ -1,0 +1,12 @@
+{"reaction":"hydrogen","temp":"high","moment":"before","p":0,"fields":6699,"motion":8522,"total":15221,"bar F":0.56,"bar M":0.72,"line F":0.39,"line M":0.49,"drift":0}
+{"reaction":"hydrogen","temp":"high","moment":"mid","p":0.5,"fields":10800,"motion":4421,"total":15221,"bar F":0.91,"bar M":0.37,"line F":0.84,"line M":0.04,"drift":0}
+{"reaction":"hydrogen","temp":"high","moment":"after","p":1,"fields":5244,"motion":9977,"total":15221,"bar F":0.44,"bar M":0.84,"line F":0.12,"line M":0.75,"drift":0}
+{"reaction":"methane","temp":"high","moment":"before","p":0,"fields":8274,"motion":12085,"total":20359,"bar F":0.46,"bar M":0.68,"line F":0.4,"line M":0.59,"drift":0}
+{"reaction":"methane","temp":"high","moment":"mid","p":0.44,"fields":15374,"motion":4985,"total":20359,"bar F":0.86,"bar M":0.28,"line F":0.93,"line M":0.06,"drift":0}
+{"reaction":"methane","temp":"high","moment":"after","p":1,"fields":5850,"motion":14509,"total":20359,"bar F":0.33,"bar M":0.81,"line F":0.19,"line M":0.81,"drift":0}
+{"reaction":"hydrazine","temp":"med","moment":"before","p":0,"fields":5619,"motion":5643,"total":11262,"bar F":0.47,"bar M":0.48,"line F":0.37,"line M":0.38,"drift":0}
+{"reaction":"hydrazine","temp":"med","moment":"mid","p":0.42,"fields":10018,"motion":1244,"total":11262,"bar F":0.84,"bar M":0.1,"line F":0.69,"line M":0.06,"drift":0}
+{"reaction":"hydrazine","temp":"med","moment":"after","p":1,"fields":5167,"motion":6095,"total":11262,"bar F":0.43,"bar M":0.51,"line F":0.06,"line M":0.69,"drift":0}
+{"reaction":"hydrazine","temp":"high","moment":"before","p":0,"fields":5619,"motion":7950,"total":13569,"bar F":0.47,"bar M":0.67,"line F":0.37,"line M":0.53,"drift":0}
+{"reaction":"hydrazine","temp":"high","moment":"mid","p":0.42,"fields":10018,"motion":3551,"total":13569,"bar F":0.84,"bar M":0.3,"line F":0.69,"line M":0.22,"drift":0}
+{"reaction":"hydrazine","temp":"high","moment":"end (60 s)","p":0.92,"fields":5949,"motion":7620,"total":13569,"bar F":0.5,"bar M":0.64,"line F":0.1,"line M":0.8,"drift":0}

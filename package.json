@@ -1,0 +1,12 @@
+{
+  "name": "reactions",
+  "private": true,
+  "description": "Chemical reactions simulator. A static site with no build step; npm is only used for the browser tests.",
+  "scripts": {
+    "test": "playwright test",
+    "test:update": "playwright test --update-snapshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
