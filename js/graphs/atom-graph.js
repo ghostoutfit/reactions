@@ -46,7 +46,7 @@ function drawAtomGraph(t) {
     // Dotted, the same dots and passes as the world's fields line.
     for (const [lw, blur, alpha] of [[6, 20, 0.22], [3, 8, 0.9]]) {
       graphCtx.save();
-      graphCtx.setLineDash([0, 6]);
+      graphCtx.setLineDash(FIELDS_LINE_DASH);
       graphCtx.globalAlpha = alpha;
       graphCtx.shadowBlur = LIGHT ? 0 : blur;
       graphCtx.shadowColor = fieldsCol;

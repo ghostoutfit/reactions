@@ -1,31 +1,4 @@
 // ─── THE CURVE IS KNOWN BEFORE THE REACTION RUNS ─────────────────────────────
-//
-// The graph used to be a TRACE: landmarks recorded as the reaction reached
-// them, so the line grew rightwards and the right-hand side of the panel was
-// empty until the run got there. That is an honest record and a poor diagram.
-// A reaction-coordinate diagram is a statement about STATES — here is what the
-// reactants are worth, here is what it costs to pull them apart, here is what
-// the products are worth — and all three are known from the bond tables the
-// moment the world is spawned. So the whole curve is drawn up front and the
-// reaction's own position runs along it.
-//
-// Fields is exact, not a fit: `fieldsKJ` is free atoms less the dissociation
-// energy of every bond still standing, and `reactionProgress` is the share of
-// atoms freed on the left and the share of product bonds formed on the right.
-// So fields is linear in progress on each half, with its peak exactly at the
-// middle, where every atom is free and nothing is discounting anything.
-//
-//   p = 0     every reactant bond intact     free - (what the reactants hold)
-//   p = 0.5   every atom loose               free
-//   p = 1     every product bond made        free - (what the products hold)
-let motionAxisSpansSpeeds = false;  // see motionAxisRange — the either/or
-// 0.10 is what FITS. The flat line already sits at 0.68 of the panel with the
-// reactants' fields under it, so there is 0.32 of headroom and the whole Low to
-// High rise has to live in it: measured, 0.25 put High at 1.42 — clean off the
-// top — and 0.10 lands Low 0.68, Med 0.80, High 0.98. The Low/Med difference is
-// a modest eighth of the panel, and that is the honest most this frame has room
-// for while the dip is still the same size as the hump.
-let motionHeatShow = 0.10;          // how much of a temperature change lifts the line
 let curveTotalRefKJ = 0;            // the total this world spawned with
 let curveKeRefKJ    = 0;            // the KE line's fixed point, anchored at spawn
 let curveTotalLoKJ  = 0;   // the run's total at LOW, for the motion frame
@@ -160,33 +133,6 @@ function reactionCanStart() {
 // catalyst — drawn, never named.
 function curvePeakKJ() { return curveReactKJ + drawnBarrierKJ(); }
 
-// HOW MUCH BIGGER THE WHOLE SHAPE IS DRAWN THAN IT IS.
-//
-// The reaction's energies are a small part of what the world is carrying: at
-// HIGH the motion is several times the entire fields range, and sharing one
-// scale with it — which is what makes the mirror visible at all — left the
-// hump at 11-21% of the panel. True, symmetrical, and too shallow to read.
-//
-// So everything the curve says is magnified about the REACTANT level, which
-// is the one point that must not move: the hump, the exothermic drop, the
-// motion dip and the activation bar all grow by the same factor, so the three
-// readings stay exactly equal to each other and the mirror is untouched. What
-// is lost is the absolute height of the curve against the axis, which was
-// never the reading — the comparisons are.
-//
-// Same bargain as the water pivot, the bar chart's raised zero and massVisual:
-// the number is wrong and the behaviour it shows is right. Nothing physical
-// reads any of this; `curveFieldsKJ` feeds the drawing and nothing else.
-// 1.8 is the largest that keeps every curve inside the frame. Measured, the
-// binding case is hydrazine at MED: a catalysed world running cold has little
-// motion to spend, so an over-magnified dip goes through the floor and the
-// mirror breaks where it most needs to hold. At 1.8 the worst fields end sits
-// at 3.1% of the panel and the worst dip bottoms at 5.9%; at 2.6 they were
-// -2.2% and -14.4%, both clipped. It is being dialled in above that now,
-// against the full curve at every temperature (see graphAlwaysFull), so the
-// clipping figures above are the old frame, not a ceiling that still holds.
-let CURVE_GAIN = 4.0;
-
 // ...AND A REACTION MAY SET ITS OWN. The exaggeration that makes one curve
 // read puts another through the ceiling: at 4.0 hydrogen's peak has 11px of
 // headroom while methane's is 20px past the top. The gain is a property of the
@@ -244,12 +190,6 @@ function drawnTotalKJ() {
   return curveKeRefKJ + (base - curveKeRefKJ) * k;
 }
 
-// TUNING ONLY. Draws the full curve — hump, dip and all — at every
-// temperature, so the shape can be dialled in without heating the world first
-// and without the gate's flat stub standing in the way. It changes nothing but
-// the drawing: the clamp still holds, and nothing reacts that would not have.
-let graphAlwaysFull = false;
-
 // The fields curve as DRAWN, magnified about the reactants.
 function fieldsDrawnKJ(p) {
   return curveReactKJ + (curveFieldsKJ(p) - curveReactKJ) * reactionCurveGain();
@@ -281,31 +221,6 @@ function curveMotionKJ(p) {
   return Math.max(0, nominalTotalAtKJ(tempTarget) - curveFieldsKJ(p));
 }
 
-// ONE SHAPE, TWO SUBJECTS, THE SAME PLACE ON THE PANEL.
-//
-// Selecting a particle takes the motion line away and leaves the fields curve —
-// and the fields curve JUMPED, because each one was fitted to its own minimum
-// and maximum. A whole world's reactants sit 4,101 kJ/mol below free atoms and
-// its products 5,556; one hydrogen's sit 218 and 231 below, because an H-H bond
-// and an O-H bond are nearly the same depth. Fitted to its own extremes, the
-// world's curve started at 0.32 of the panel and the atom's at 0.16 — the same
-// curve about a different subject, drawn somewhere else, which is the one thing
-// that stops you seeing it IS the same curve.
-//
-// So both are pinned at the two points that carry the shape: where the line
-// STARTS (the reactants) and where it PEAKS (every atom free). Those land at
-// the same two heights whatever the subject. The product end is then wherever
-// the chemistry puts it, which is the half of the picture that should differ,
-// and the one worth looking at when you switch.
-// THE TWO HEIGHTS ARE SET BY THE DEEPEST FALL ANY SUBJECT HAS. Pinning the
-// start and the peak fixes the scale, so where the products land is then data —
-// and an OXYGEN falls furthest of anything here, because in a water it carries
-// TWO O-H bonds at half each where a hydrogen carries one. Measured: an O goes
-// from 251 in an O2 to 37 in a water, a drop of 214 against a rise to free of
-// 249, so its products sit 0.86 of the climb BELOW where it started. At a start
-// of 0.35 that ran off the bottom of the panel at -0.09. 0.45 is what holds it.
-const CURVE_START = 0.45;     // the reactants' height, as a share of the panel
-const CURVE_PEAK  = 0.88;     // ...and the peak's
 function curveAxisPinned(reactant, free) {
   const rise = free - reactant;
   if (!(Math.abs(rise) > 1e-6)) return null;

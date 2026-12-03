@@ -14,7 +14,6 @@ let followOn    = true;    // the dev toggle — ships ON
 let followUid   = 0;       // which atom, by its own uid; 0 = none picked
 let followGlow  = 1.3;     // how brightly the followed atom is lit
 
-
 function reactionsOn() { return !bondTab.on && !sandbox.on; }
 
 // The atom, wherever it has ended up. Every body in the world is searched, not
@@ -168,26 +167,6 @@ function followProgress(t) {
   const done = clamp01((FREE - E) / (FREE - ref));
   return side > 0 ? 0.5 + 0.5 * done : 0.5 - 0.5 * done;
 }
-
-// THE AXIS IS FIXED FOR THE RUN, and it is the per-atom twin of the bar chart's
-// — `barFullKJ` shared out over the atoms in the scene — so switching
-// THE AXIS FITS THE CURVE, with a little room either side.
-//
-// It used to be the per-atom twin of the bar chart's — `barFullKJ` shared out
-// over the atoms — which was the right answer while the panel also carried this
-// atom's MOTION, about 1,400 kJ/mol against the 100-500 a bond discount comes
-// to. With the motion line gone there is nothing left on the panel that needs
-// that much room, and an axis sized for it left the whole curve squashed into
-// the bottom fifth of the frame.
-//
-// So the range is taken from the curve itself: its three anchor points and
-// wherever the atom is now, padded by `followAxisPad` of the span. The anchors
-// are FIXED for a given element in a given reaction — where it starts, free at
-// the peak, where it ends up — so the axis does not move while the atom walks
-// between them, and the reading stays a reading rather than a frame that
-// breathes. Including the live value only ever expands it, and only in the one
-// case that can exceed a free atom: stored vibration being shown.
-let followAxisPad = 0.15;          // x the span, at each end
 
 // ONE SCALE FOR ENERGY IN FIELDS, used by the line graph and by the bar.
 //

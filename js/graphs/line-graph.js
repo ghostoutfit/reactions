@@ -302,7 +302,7 @@ function drawEnergyGraph() {
   }
 
   // Fields underneath, so the motion line stays the one that reads first.
-  const DOTS = [0, 6];   // zero-length dashes with round caps draw as dots
+  const DOTS = FIELDS_LINE_DASH;
   stroke(fieldsPts, fieldsCol, fieldsCol, 6, 20, 0.22, DOTS);
   stroke(fieldsPts, fieldsCol, fieldsCol, 3, 8,  0.9,  DOTS);
   stroke(motionPts, motionCol, motionGlow, 8, 28, 0.25);

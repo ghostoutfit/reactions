@@ -282,26 +282,6 @@ function sbTotalEnergy() {
 // Off by default: the tab opens as the scene you built, and this is the extra
 // reading rather than the first one.
 let sbFreeFields = false;
-// Field pixels per canvas pixel for this pass, DERIVED FROM THE WIDTH rather
-// than fixed, because the two pull in opposite directions and the slider has
-// to stay usable across its whole range:
-//
-//   A NARROW ribbon needs pixels. At 0.085 a 10 px sigma fell under one buffer
-//   pixel across and the ribbons drew dashed.
-//   A WIDE lobe needs none — there is no detail in it anywhere — and cannot
-//   afford them: it covers far more of the buffer, and the cost of this pass
-//   is already the only one here that grows as the SQUARE of the scene.
-//   Measured at 171 pairs, 0.03 wide cost 22 ms a frame and 0.125 wide cost
-//   65 ms, at one fixed resolution.
-//
-// Holding `scale x width` constant keeps a lobe about the same number of
-// buffer pixels across whatever the width is. That does not make the cost
-// flat — a narrow ribbon still has a bounding box to walk, and measured at
-// 171 pairs the range runs 26 / 13.6 / 8.3 / 5.9 ms at widths 0.03 / 0.07 /
-// 0.125 / 0.22 — but it stops the wide end running away: 0.125 was 65 ms at
-// the fixed resolution and is 8.3 here. The constant is the pair those two
-// numbers were first fitted to, 0.28 x 0.03.
-const SB_FREE_DETAIL = 0.0084;
 function sbFreeScale() {
   return Math.max(0.03, Math.min(0.4, SB_FREE_DETAIL / Math.max(0.005, sbFreeWidth)));
 }
@@ -362,7 +342,6 @@ function sbMolecules() {
   }
   return out;
 }
-
 
 // Snap a molecule into the shape it actually has. The centre is whichever atom
 // holds the most bonds; its neighbours go at the natural length, and two of
@@ -1329,7 +1308,6 @@ function sbUpdateReadout() {
   eEl.textContent = Math.round(sbTotalEnergy());
   cEl.textContent = n ? n + (n === 1 ? ' atom' : ' atoms') : 'nothing yet';
 }
-
 
 // DRAG OUT OF A BUTTON. A click still places the molecule wherever there is
 // room; press and drag instead and a new one comes out under the pointer and

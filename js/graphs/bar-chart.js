@@ -7,8 +7,6 @@
 // between them and you read one going up as the other comes down.
 function fmtKJ(v) { return Math.round(v) + ' kJ/mol'; }
 
-const FIELDS_COLOR = '#c46cff', FIELDS_GLOW = 'rgba(196,108,255,0.9)';
-const MOTION_COLOR = '#ff2060', MOTION_GLOW = 'rgba(255,20,80,0.9)';
 
 // WHAT THE CHART SHOWS, PER TAB.
 //

@@ -1,47 +1,4 @@
 // ─── Bond types ───────────────────────────────────────────────────────────────
-// The tables above are keyed by an ELEMENT PAIR, sorted — one entry per pair,
-// so a pair has exactly one energy, one length and one order. That held while
-// every pair in the sim had only one bond worth drawing, and it stops holding
-// the moment carbon arrives: **C–O and C=O are the same two elements**. Nothing
-// keyed by `[a,b].sort()` can tell them apart.
-//
-// So the One Bond tab now picks a bond TYPE, not a pair. Each type carries its
-// own order, its own dissociation energy and its own length, and that is what
-// the tab reads. The element-pair tables are untouched and still serve the
-// Reactions and Sandbox tabs, which have no carbon in them: those tabs model
-// molecules that form and break by collision, and adding an element there is a
-// much bigger piece of work than adding a row here.
-//
-// C=O IS 799, WHICH IS CO2'S OWN. It was briefly 745, the general carbonyl,
-// while carbonic acid was the molecule that had one. Carbonic acid is gone and
-// CO2 is the only thing here with a C=O, so the table carries CO2's number:
-// methane's combustion reads -808 against a real -802.5 at 799, and -700 at
-// 745. If a carbonyl ever comes back it needs its own row, not this one.
-//
-// `lenMult` multiplies the length `bondLen` gives for the pair. The three
-// original types sit at 1 so they are pixel-for-pixel what they were. A double
-// bond is genuinely shorter than its single — C–O is 1.43 Å and C=O is 1.23 —
-// and that ratio IS the reading when both are in the same list: 0.86.
-const BOND_TYPES = {
-  'H-H': { els: ['H', 'H'], order: 1, D: 436, lenMult: 1,    label: 'H – H' },
-  'O=O': { els: ['O', 'O'], order: 2, D: 495, lenMult: 1,    label: 'O = O' },
-  'O-H': { els: ['O', 'H'], order: 1, D: 463, lenMult: 1,    label: 'O – H' },
-  'C-O': { els: ['C', 'O'], order: 1, D: 358, lenMult: 1,    label: 'C – O' },
-  'C=O': { els: ['C', 'O'], order: 2, D: 799, lenMult: 0.86, label: 'C = O' },
-  'C-H': { els: ['C', 'H'], order: 1, D: 413, lenMult: 1,    label: 'C – H' },
-  'N-H': { els: ['N', 'H'], order: 1, D: 391, lenMult: 1,    label: 'N – H' },
-  // THE WEAKEST BOND IN THE SIM, and the reason hydrazine comes apart at all:
-  // 163 kJ/mol, less than half an N-H and a sixth of the triple the same two
-  // atoms make when they are free to. A molecule built around one is a molecule
-  // holding a loose thread, which is the whole of why N2H4 decomposes where
-  // ammonia will not.
-  'N-N': { els: ['N', 'N'], order: 1, D: 163, lenMult: 1,    label: 'N – N' },
-  // THE STRONGEST BOND IN THE SIM, and a TRIPLE — the first one here. A real
-  // N≡N is 1.10 A against an N-N single's 1.45, so it is much the shortest
-  // thing on this list for its atoms: 0.76.
-  'N#N': { els: ['N', 'N'], order: 3, D: 941, lenMult: 0.76, label: 'N ≡ N' },
-};
-const DEFAULT_BOND = 'H-H';
 function bondType(id) { return BOND_TYPES[id] || BOND_TYPES[DEFAULT_BOND]; }
 
 // The rows for a pair of elements, in either order.
@@ -87,42 +44,6 @@ function bondUpgradeOrders(elA, elB) {
 // (there, brightness is the reading), so it gets its own ceiling.
 const BOND_SHOWN_MAX = Math.max(...Object.values(BOND_TYPES).map(t => t.D));
 
-// How hard a deep bond outshines a shallow one on the One Bond tab.
-//
-// The old list spanned 436 to 495 — a factor of 1.14, near enough uniform that
-// brightness could be strictly proportional to the well depth and every bond
-// still read. The carbon bonds span 358 to 745, a factor of 2.08, and at
-// gamma 1 that puts a C–O at rest at rgb(33,30,40) against a background of
-// rgb(5,4,15): measured, and all but invisible. Selecting a bond and seeing
-// nothing is not a reading, it is a blank screen.
-//
-// So the depth term is compressed. The ORDER is untouched — a deeper well is
-// always brighter — and the strongest bond in the list still lands exactly at
-// the top of the ramp, so nothing clips. What changes is how far the bottom of
-// the range falls. Dev slider `Depth contrast`; 1 restores strict proportion.
-// Solved rather than dialled. Two conditions pin both numbers exactly:
-//
-//   the weakest bond at rest draws at the brightness REACTIONS gives it,
-//     which is D / BOND_ENERGY_MAX with no flare — 358/495 = 0.723
-//   the strongest bond at rest lands exactly on 1.0, the top of the ramp,
-//     so nothing clips and the full range is used
-//
-// Those give BOND_FIELD_FLOOR = 1/(GAIN x BOOST) = 0.855 and this gamma. The
-// weakest was drawing at 0.506 before, against Reactions' 0.723 for the same
-// bond: selecting C-O gave a noticeably fainter lobe than meeting one in the
-// world, which is the wrong way round for the tab whose whole job is to show
-// you a bond up close.
-//
-// IT IS SOLVED, NOT DIALLED, so it has to be re-solved whenever the ceiling
-// moves. The N≡N took BOND_SHOWN_MAX from 799 to 941, and the two conditions
-// are unchanged: the weakest bond at rest draws at Reactions' own brightness
-// (358/495 = 0.723) and the strongest lands exactly on 1.0. That gives
-// gamma = ln(358/495) / ln(358/941) = 0.335, where the 799 ceiling gave 0.404.
-// After: 358 -> 0.723, 391 -> 0.745, 436 -> 0.773, 463 -> 0.788, 495 -> 0.806,
-// 799 -> 0.947, 941 -> 1.000. Still monotone, so a deeper well is still
-// brighter, and every bond that was already here is a little dimmer than it was
-// — the same cost the C=O's arrival charged, for the same reason.
-let bondShownGamma = 0.335;
 function bondShownMag(D) { return Math.pow(D / BOND_SHOWN_MAX, bondShownGamma); }
 
 const FIELD_SCALE = { 'hi-res': 0.30, 'detailed': 0.20, 'simple': 0.12 };
@@ -136,26 +57,6 @@ const FIELD_SCALE = { 'hi-res': 0.30, 'detailed': 0.20, 'simple': 0.12 };
 // 1 / FIELD_SCALE['hi-res'] is the setting at which a buffer pixel is exactly a
 // screen pixel, since the buffer is cut to the viewport — see drawFieldHeatmap.
 let replayDetail = 3.33;       // x the field buffer resolution, while replaying
-let FIELD_WIDTH = 0.30;     // lobe half-width as a fraction of the bond length
-// Lower is brighter: the accumulated value that maps to the top of the colormap.
-// A bond at rest peaks at its own energy over the strongest bond — 0.88 for H-H,
-// 1.00 for O=O — so 0.9 sits the resting bonds right at the top of the ramp
-// without clipping (H2 saturates 0 pixels, O2 a bare 9 at its very core). A
-// collision then drives the peak to 2.7-4.0, and because that is past the top of
-// the ramp the flare reads as a white core SPREADING through the lobe rather
-// than as the lobe simply getting brighter.
-let FIELD_GAIN = 0.9;
-
-// A collision flare: the struck bond brightens and squeezes for a moment, then
-// relaxes. Driven by the collision impulse, so a hard hit flares harder. This is
-// the only thing that moves until molecules can actually vibrate.
-let FLARE_GAIN      = 3.0;   // extra brightness at flare = 1
-const FLARE_SQUEEZE = 0.25;  // how much the lobe narrows at flare = 1
-// How brightly held vibration reads, as a fraction of a full flare, when a bond
-// is at the very edge of breaking. Below a flare on purpose — a collision
-// should still be the brightest thing that happens to a bond.
-let VIB_GLOW = 0.7;
-const FLARE_TAU     = 0.30;  // seconds to decay
 
 function ensureFieldBuffers(w, h) {
   if (fieldW === w && fieldH === h) return;

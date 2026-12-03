@@ -100,40 +100,6 @@ function sampleEnergy() {
   progressTrace.sort((a, b) => a.p - b.p);
 }
 
-// SMOOTHING THE LINE, which is smoothing the DATA and not the spline.
-//
-// The spline already has no corners — it is C1 through every landmark by
-// construction — so the wiggles left in the line are not a drawing problem.
-// They are in the numbers: each landmark is a single snapshot of a noisy world,
-// taken at the one frame the reaction crossed that step, so neighbouring
-// landmarks disagree by more than the reaction itself moved. Raising the
-// spline's tension would only bulge those wiggles, not remove them.
-//
-// So a Laplacian pass over the landmark heights — each is pulled towards the
-// average of its two neighbours — run more times the further the slider goes.
-// At 0 the raw landmarks are drawn, which is where this started.
-//
-// SMOOTHING HARDER MEANS MORE PASSES, NEVER A HEAVIER ONE. The weight per pass
-// is fixed at a half, because at a full weight a point is not pulled towards
-// its neighbours' average, it is REPLACED by it — the odd and even landmarks
-// stop talking to each other and the pass oscillates between two interleaved
-// sets instead of diffusing. Measured on a finished water run, the wiggle in
-// the line fell 36.7 → 14.0 → 12.2 → 11.6 → 11.0 as the weight was raised, and
-// then jumped back to 22.6 at the very top. That last number is the oscillation
-// and nothing else, and it is why the slider now buys passes.
-//
-// The ends are PINNED. The reactants' energy and the energy at the reaction's
-// furthest point are both real readings about real states, and smoothing is
-// here to take the noise out of the path between them, not to move them.
-//
-// Heights only, never the x positions: those are the progress levels, and 0.5
-// means every molecule is in pieces. That one is not up for averaging.
-//
-// It cannot break the mirror, either: motion and fields sum to 1 at every
-// landmark, and the pass is linear and identical on both, so the smoothed pair
-// still sums to 1.
-let graphSmooth = 0.35;
-
 // ─── THE GRAPH'S OWN FIELDS LINE, WHICH IS NOT THE BAR ───────────────────────
 // Two dials that move the FIELDS line on the reaction-coordinate graph and
 // nothing else. The bar chart, the readouts and every number in the audit go
@@ -192,11 +158,6 @@ function drawnBarrierKJ() {
   return (curveFreeKJ - curveReactKJ) *
          (reactionActivation() / ACTIVATION_UNCATALYSED);
 }
-
-// Dialled in against the picture, which is what these are for.
-let graphFieldsStart = 0.25;  // where the fields line begins, +/- of the chart
-let graphFieldsDelta = -0.10; // how much it has moved by the far end
-let motionDrawStart  = 0;     // the MOTION line's own placement, independent
 
 // ...AND A REACTION MAY PLACE IT PER TEMPERATURE. This is the one dial that
 // needs that, because it is the only one whose line MOVES with the heat: the
@@ -274,8 +235,6 @@ function graphFieldsLift() {
   const lift = curveFreeKJ * (1 - GRAPH_FREE_ATOM / SB_FREE_ATOM);
   return lift / graphAxisTopKJ();
 }
-const SMOOTH_MAX_PASSES = 20;
-const SMOOTH_W = 0.5;
 
 function smoothedSeries(key) {
   const v = progressTrace.map(s => s[key]);

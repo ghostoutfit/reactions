@@ -8,19 +8,13 @@ function drawGraphFrame(title) {
   const axisCol = LIGHT ? 'rgba(0,0,0,0.55)' : 'rgba(0,200,255,0.35)';
   const textCol = LIGHT ? 'rgba(0,0,0,0.70)' : 'rgba(150,220,255,0.65)';
   const dimCol  = LIGHT ? 'rgba(0,0,0,0.42)' : 'rgba(150,220,255,0.38)';
-  const motionCol   = LIGHT ? '#000'             : '#ff3a6e';
+  const motionCol   = LIGHT ? '#000'             : GRAPH_MOTION_COLOR;
   // The field series takes the hot end of the lobe ramp, so the line and the
   // thing it measures are the same colour on screen.
-  const fieldsCol   = LIGHT ? '#8a3fa8'          : '#c46cff';
-  const motionGlow  = LIGHT ? 'rgba(0,0,0,0)'    : 'rgba(255,45,100,0.9)';
+  const fieldsCol   = LIGHT ? '#8a3fa8'          : GRAPH_FIELDS_COLOR;
+  const motionGlow  = LIGHT ? 'rgba(0,0,0,0)'    : GRAPH_MOTION_GLOW;
 
-  // A SHELF BEFORE AND AFTER, which is what a reaction-coordinate diagram has.
-  // The reaction itself occupies the middle 60% of the axis and the outer 20%
-  // at each end is flat: the reactants sitting there before anything happens,
-  // and the products sitting there after it is over. Without them the line
-  // started and stopped against the frame, which reads as a graph that has
-  // been cropped rather than a reaction that has a before and an after.
-  const LEAD = 0.20;
+  const LEAD = GRAPH_SHELF;          // see config/graph-tuning.js
   const px = (p) => PADX + (LEAD + p * (1 - 2 * LEAD)) * (W - PADX * 2);
   const pxL = PADX, pxR = W - PADX;
 
@@ -81,17 +75,11 @@ function drawGraphFrame(title) {
 // `curveTotalHiKJ`; see drawEnergyGraph for why it is shared by both lines.
 function graphAxisTopKJ() {
   const motionAtHigh = Math.max(1, curveTotalHiKJ - curveReactKJ);
-  // 1.35 of headroom: `totalKJ` creeps above its spawn anchor as the ramp
-  // delivers, and at 1.2 hydrazine's HIGH line reached 99.3% of the panel and
-  // was one nudge from sitting flat on the ceiling.
   // At the graph's own 500 per atom, not the bars' 600: see GRAPH_FREE_ATOM.
   const free = curveFreeKJ * GRAPH_FREE_ATOM / SB_FREE_ATOM;
-  return Math.max(1, Math.max(motionAtHigh, free) * 1.35);
+  return Math.max(1, Math.max(motionAtHigh, free) * GRAPH_HEADROOM);
 }
 
-// WHAT THE MOTION STUB IS DRAWN AT while the gate holds — see drawEnergyGraph,
-// "what the motion line is drawn at". Out here so the bars can read it too.
-const HELD_TOP = 0.55;        // the hottest held temperature, as a share of the bar
 function heldMotionKJ() {
   if (!belowStartTemp()) return curveMotionKJ(0);
   const needKJ = drawnBarrierKJ() * reactionCurveGain();

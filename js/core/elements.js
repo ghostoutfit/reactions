@@ -27,46 +27,8 @@
 // "energy in fields" throughout — the same words the UI uses.
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-// ATOM_RADIUS is the drawn radius of one hydrogen atom. Nearly all the scene
-// geometry — bond lengths, outlines, icon scaling — is expressed as a multiple
-// of it, so bumping it here scales the whole scene.
-const ATOM_RADIUS = 30;
 
 // ─── Elements ─────────────────────────────────────────────────────────────────
-// rScale ≈ van der Waals radius relative to hydrogen (H 1.20 Å, O 1.52 Å).
-// No charge here: the field view draws bonds, not charges, so a partial charge
-// per atom would be a number nothing reads. The charge-attraction work will
-// want electronegativity (H 2.20, O 3.44) rather than a hand-set q.
-const ELEMENTS = {
-  H:  { label: 'H',  rgb: '185,192,205', rScale: 1.00 },   // grey
-  O:  { label: 'O',  rgb: '232,56,47',   rScale: 1.27 },   // red
-  He: { label: 'He', rgb: '127,219,232', rScale: 1.17 },   // pale cyan — noble
-  // CARBON IS YELLOW, and yellow can draw itself.
-  //
-  // It was CPK black, and black needed a pile of machinery no other element
-  // here wants: a filled body to have somewhere to be black at all, a separate
-  // `ink` so its shell and electrons were not black-on-black, and then that ink
-  // split three ways. A light colour needs none of it. Carbon is now an
-  // ordinary element in this table — one colour, used for everything — and the
-  // three ink functions below all fall through to it.
-  //
-  // `layer` stays. Carbon is the centre of everything it is in, so it is always
-  // the one with neighbours overlapping it, and the layer sort is what keeps a
-  // C–O reading as a carbon in front of an oxygen rather than a blend of the
-  // two. That was never about the colour being dark.
-  //
-  // `body` is gone, and with it `drawAtomBody` has no element to draw. The
-  // function stays, dormant, because it is the general answer for any element
-  // darker than the background and the next one may want it; its dev slider
-  // does not, because a control that moves nothing is worse than no control.
-  C:  { label: 'C',  rgb: '255,238,0', rScale: 1.42, layer: 1 },   // #ffee00
-  // NITROGEN IS LIGHT BLUE, and it is the centre of an ammonia the way carbon
-  // is the centre of a methane, so it takes the same `layer`: three hydrogens
-  // overlap it and the sort is what keeps it reading as a nitrogen in front of
-  // them rather than a blend. Deliberately bluer and paler than helium's cyan,
-  // which is the only other cool colour in the table.
-  N:  { label: 'N',  rgb: '125,180,255', rScale: 1.29, layer: 1 },   // 1.55 A vdW
-};
 // The colour an element's shells and electrons are drawn in, which is its own
 // colour unless it is too dark to see itself by.
 function elemInk(el) {
@@ -135,7 +97,6 @@ function byLayer(atoms) {
               .sort((a, b) => elemLayer(a[0].el) - elemLayer(b[0].el) || a[1] - b[1])
               .map(a => a[0]);
 }
-const DEFAULT_ELEMENT = 'H';
 function elemOf(p) { return ELEMENTS[p.el] || ELEMENTS[DEFAULT_ELEMENT]; }
 const rgba = (rgb, a) => `rgba(${rgb},${a})`;
 
@@ -177,9 +138,6 @@ function applySceneBg() {
   document.documentElement.style.setProperty('--bg', sceneBg());
 }
 
-// Centre-to-centre bond length, as a fraction of the two atoms' radii summed:
-// < 1 so bonded atoms visibly overlap the way a space-filling model does.
-const BOND_OVERLAP = 0.72;
 function bondLen(elA, elB) {
   return (ELEMENTS[elA].rScale + ELEMENTS[elB].rScale) * ATOM_RADIUS * BOND_OVERLAP;
 }
