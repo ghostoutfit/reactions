@@ -1,0 +1,39 @@
+/* Scrub bar — see js/ui/scrub-bar.js. The slider itself is the shared neon
+   range slider from neon-ui.css, as in fission; this file only lays out the
+   row around it and styles its buttons and the frame counter. */
+
+.scrub-row {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 6px;
+}
+.scrub-row.visible { display: flex; }
+.scrub-row input[type="range"] { flex: 1 1 auto; min-width: 40px; }
+.scrub-row input[type="range"]:disabled { opacity: 0.18; cursor: not-allowed; }
+
+/* Fixed widths either side of the track, so nothing moves as labels change. */
+.scrub-btn {
+  flex: 0 0 auto;
+  min-width: 34px; height: 22px;
+  font: inherit; font-size: 11px; font-weight: 700;
+  color: #cfe0ff;
+  background: rgba(26,110,255,0.14);
+  border: 1px solid rgba(26,110,255,0.4);
+  border-radius: 4px;
+  cursor: pointer; padding: 0 7px;
+}
+.scrub-btn:hover:not(:disabled) { background: rgba(26,110,255,0.3); }
+.scrub-btn:disabled { opacity: 0.35; cursor: default; }
+.scrub-live { min-width: 42px; }
+.scrub-live.on { background: rgba(255,45,120,0.25); border-color: rgba(255,45,120,0.6); color: #ffd3e2; }
+
+/* Under the stopwatch, as in fission. Sized for "9999 / 9999" so it never
+   pushes the stopwatch around. */
+.scrub-counter {
+  min-width: 64px; height: 10px;
+  font-size: 9px; line-height: 1;
+  color: rgba(180,180,220,0.5);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

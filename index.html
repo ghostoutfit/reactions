@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/neon-ui.css">
+<link rel="stylesheet" href="css/scrub-bar.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -266,6 +267,7 @@
     <div id="energyBarClock">
       <div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
         <span class="slider-icon" style="font-size:32px"><img src="images/Stopwatch.png" style="height:1em;vertical-align:middle;display:block"></span>
+        <div id="frameCounter" class="scrub-counter"></div>
       </div>
     </div>
   </div>
@@ -277,7 +279,7 @@
         <!-- The whole run, scrubbable. Sits under the graph because it is the
              same x axis read a different way: the graph is where the reaction
              got to, this is when. -->
-        <div id="scrubRow">
+        <div id="scrubRow" class="scrub-row">
           <button id="scrubPlay" class="scrub-btn" title="play the reaction back">&#9654;</button>
           <input id="scrubBar" type="range" min="0" max="0" step="1" value="0" disabled>
           <button id="scrubLive" class="scrub-btn scrub-live" title="back to the live world">LIVE</button>
@@ -328,6 +330,7 @@
 <script src="js/graphs/follow-atom.js"></script>
 <script src="js/graphs/curve-anchor.js"></script>
 <script src="js/graphs/replay.js"></script>
+<script src="js/ui/scrub-bar.js"></script>
 <script src="js/graphs/scrubber.js"></script>
 <script src="js/graphs/atom-graph.js"></script>
 <script src="js/graphs/graph-frame.js"></script>

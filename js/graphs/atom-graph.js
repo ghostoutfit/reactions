@@ -9,8 +9,7 @@ function drawAtomGraph(t) {
   // than as the thing it is.
   const name = body.els.length > 1 ? el + ' in ' + formulaOf(body.els) : 'free ' + el;
 
-  const G = drawGraphFrame(name.toUpperCase() + '  ·  ' + Math.round(E) +
-                           ' kJ/mol IN FIELDS');
+  const G = drawGraphFrame(name.toUpperCase());
   const { W, TOP, AXIS, gH, px, pxL, pxR, LIGHT, dimCol, fieldsCol } = G;
 
   // Pinned at the reactants and the peak, exactly as the world's curve is — see

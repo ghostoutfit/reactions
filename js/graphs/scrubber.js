@@ -167,3 +167,37 @@ function storyLive() {
   replayShownP = null;
   syncScrub();
 }
+
+// ── The scrub bar ───────────────────────────────────────────────────────────
+// The control itself is js/ui/scrub-bar.js; this is the reactions tab driving
+// it from the story. Created on first use rather than at load: `storyReset`
+// runs from `spawnWorld`, which is reached during start-up.
+function storyScrubBar() {
+  return storyScrubBar.bar || (storyScrubBar.bar = createScrubBar({
+    row:     document.getElementById('scrubRow'),
+    slider:  document.getElementById('scrubBar'),
+    play:    document.getElementById('scrubPlay'),
+    live:    document.getElementById('scrubLive'),
+    counter: document.getElementById('frameCounter'),
+    onScrub(i) { story.playing = false; storyEnter(i); },
+    onPlay() {
+      if (!story.frames.length) return;
+      if (story.playing) { story.playing = false; syncScrub(); return; }
+      // From the top if it is sitting at the end, which is what a second press
+      // of a finished playback should obviously do.
+      if (!story.scrub || story.idx >= story.frames.length - 1) storyEnter(0);
+      story.playing = true;
+      syncScrub();
+    },
+    onLive: storyLive,
+  }));
+}
+function syncScrubValue() { storyScrubBar().setIndex(story.idx); }
+function syncScrub() {
+  storyScrubBar().update({
+    frames: story.frames.length, index: story.idx,
+    playing: story.playing, scrubbing: story.scrub,
+    // Reactions only, and only with the graph open, because it sits under it.
+    visible: reactionsOn() && graphShown,
+  });
+}

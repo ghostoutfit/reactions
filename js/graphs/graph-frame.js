@@ -60,12 +60,12 @@ function drawGraphFrame(title) {
   // not be in the way.
   graphCtx.save();
   graphCtx.fillStyle = textCol;
-  graphCtx.font = '700 9px Lexend, sans-serif';
+  graphCtx.font = '700 18px Lexend, sans-serif';
   graphCtx.textBaseline = 'middle';
   graphCtx.textAlign = 'left';
-  graphCtx.fillText('REACTANTS', PADX, AXIS + 12);
+  graphCtx.fillText('REACTANTS', PADX, AXIS + 15);
   graphCtx.textAlign = 'right';
-  graphCtx.fillText('PRODUCTS', W - PADX, AXIS + 12);
+  graphCtx.fillText('PRODUCTS', W - PADX, AXIS + 15);
   graphCtx.textAlign = 'center';
   graphCtx.fillStyle = dimCol;
   graphCtx.font = '700 8px Lexend, sans-serif';

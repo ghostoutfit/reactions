@@ -348,45 +348,6 @@
 }
 #energyGraphBox.visible { display: flex; }
 
-/* The scrub row. Fixed-width buttons either side of a flexible track, so
-   nothing moves as the label or the frame count changes. */
-#scrubRow {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 6px;
-}
-#scrubRow.visible { display: flex; }
-.scrub-btn {
-  flex: 0 0 auto;
-  min-width: 34px; height: 22px;
-  font: inherit; font-size: 11px; font-weight: 700;
-  color: #cfe0ff;
-  background: rgba(26,110,255,0.14);
-  border: 1px solid rgba(26,110,255,0.4);
-  border-radius: 4px;
-  cursor: pointer; padding: 0 7px;
-}
-.scrub-btn:hover:not(:disabled) { background: rgba(26,110,255,0.3); }
-.scrub-btn:disabled { opacity: 0.35; cursor: default; }
-.scrub-live { min-width: 42px; }
-.scrub-live.on { background: rgba(255,45,120,0.25); border-color: rgba(255,45,120,0.6); color: #ffd3e2; }
-#scrubBar {
-  flex: 1 1 auto; min-width: 40px; height: 4px;
-  -webkit-appearance: none; appearance: none;
-  background: rgba(26,110,255,0.25); border-radius: 2px; outline: none;
-}
-#scrubBar:disabled { opacity: 0.35; }
-#scrubBar::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none;
-  width: 12px; height: 12px; border-radius: 50%;
-  background: #6fb4ff; cursor: pointer;
-  box-shadow: 0 0 6px rgba(26,110,255,0.8);
-}
-#scrubBar::-moz-range-thumb {
-  width: 12px; height: 12px; border: none; border-radius: 50%;
-  background: #6fb4ff; cursor: pointer;
-}
 #energyGraphToggle {
   border: 1px solid var(--accent2);
   border-radius: 8px;

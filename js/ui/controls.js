@@ -441,50 +441,6 @@ function applyGraphHeight() {
   window.addEventListener('resize', () => { if (graphShown) applyGraphHeight(); });
 }
 
-// ── The scrub bar ───────────────────────────────────────────────────────────
-// Looked up per call rather than held in consts: `storyReset` runs from
-// `spawnWorld`, which is reached during init before any const down here has
-// been initialised, and a const read in its dead zone throws.
-function syncScrubValue() {
-  const bar = document.getElementById('scrubBar');
-  if (bar) bar.value = Math.round(story.idx);
-}
-
-function syncScrub() {
-  const row = document.getElementById('scrubRow');
-  const bar = document.getElementById('scrubBar');
-  const play = document.getElementById('scrubPlay');
-  const live = document.getElementById('scrubLive');
-  if (!row || !bar || !play || !live) return;
-  const n = story.frames.length;
-  // Reactions only, and only with the graph open, because it sits under it.
-  row.classList.toggle('visible', reactionsOn() && graphShown);
-  bar.max = Math.max(0, n - 1);
-  bar.disabled = n < 2;
-  play.disabled = n < 2;
-  play.innerHTML = story.playing ? '&#10073;&#10073;' : '&#9654;';
-  live.classList.toggle('on', story.scrub);
-  live.disabled = !story.scrub;
-  if (!story.scrub) bar.value = Math.max(0, n - 1); else syncScrubValue();
-}
-
-document.getElementById('scrubBar').addEventListener('input', (e) => {
-  story.playing = false;
-  storyEnter(+e.target.value);
-});
-
-document.getElementById('scrubPlay').addEventListener('click', () => {
-  if (!story.frames.length) return;
-  if (story.playing) { story.playing = false; syncScrub(); return; }
-  // From the top if it is sitting at the end, which is what a second press of
-  // a finished playback should obviously do.
-  if (!story.scrub || story.idx >= story.frames.length - 1) storyEnter(0);
-  story.playing = true;
-  syncScrub();
-});
-
-document.getElementById('scrubLive').addEventListener('click', storyLive);
-
 // THE BUTTON IS ONLY THERE WHEN IT CAN DO SOMETHING. It appears with FOLLOW ONE
 // ATOM, since a clip is a clip of the followed atom and there is nothing to
 // replay without one, and it is disabled until a moment has actually been
