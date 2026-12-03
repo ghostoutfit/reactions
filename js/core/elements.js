@@ -1,32 +1,11 @@
-// REACTIONS — a molecular collision sandbox. One file, no build step.
+// ─── Element helpers ──────────────────────────────────────────────────────────
+// What the sim asks of an element beyond its table entry (config/elements.js):
+// the colours its shells and electrons are drawn in, its draw layer, the scene
+// background behind everything, and the bond length between two elements.
 //
-// The sections below, in the order they appear. Each only uses what is above it,
-// apart from the controls and Init at the foot, which wire up everything.
-//
-//   Constants, Elements     atom radius, bond length, the periodic data we use
-//   Canvas, Quality tiers   the two canvases, the draw-cost benchmark, frame cap
-//   Colormaps, Field        energy in fields: the glowing lobe inside each bond
-//   Atom renderer           drawAtom: a circle traced by a travelling arrow
-//   Molecule outline        the union silhouette, for Outline view
-//   Species, World          what can be spawned, and the wrap-around box
-//   Temperature             the Low/High dial and its exponential ramp
-//   Spawn speed spread      the truncated bell that speeds start from
-//   Physics                 stepWorld + collidePair: rigid-body impulse with spin
-//   Speed band              settlePairSpeeds: deliberately not pure
-//   Formula readout         ['H','H'] -> 'H₂', and the species counters
-//   Icons                   the toolbar canvases
-//   Renderer, Main loop     drawWorld and worldLoop
-//   Energy trace            the scrolling energy-of-motion graph
-//   Controls, Dev panel     event wiring; type "dev" for the experiment knobs
-//   Themes                  the four colour schemes
-//   Console diagnostics     runPerfTest / speedHistogram / energySplit
-//   Init                    start-up order, then the bug-report button
-//
-// Vocabulary: an ATOM is one circle, a MOLECULE is a rigid BODY of atoms, a
-// SPECIES is a recipe for one (H2, O2). Energy is "energy of motion" and
-// "energy in fields" throughout — the same words the UI uses.
-
-// ─── Constants ────────────────────────────────────────────────────────────────
+// Vocabulary used throughout: an ATOM is one circle, a MOLECULE is a rigid
+// BODY of atoms, a SPECIES is a recipe for one (H2, O2). Energy is "energy of
+// motion" and "energy in fields", the same words the UI uses.
 
 // ─── Elements ─────────────────────────────────────────────────────────────────
 // The colour an element's shells and electrons are drawn in, which is its own

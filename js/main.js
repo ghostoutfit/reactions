@@ -1,3 +1,114 @@
+// ─── Main loop ────────────────────────────────────────────────────────────────
+let worldRAF   = null;
+let lastFrame  = 0;
+let lastDrawn  = 0;
+
+function timeScale() {
+  return parseFloat(document.getElementById('playbackSpeed').value);
+}
+
+function worldLoop(now) {
+  worldRAF = requestAnimationFrame(worldLoop);
+  // Hold to the tier's frame rate. rAF may fire at 120 Hz or more; 60 is plenty
+  // here, and the light tier settles for 30. Returning before `lastFrame` is
+  // touched means the skipped time still counts towards the next step's dt.
+  if (now - lastDrawn < frameBudgetMs - 1) return;
+  lastDrawn = now;
+  if (!lastFrame) lastFrame = now;
+  // Clamp dt so a backgrounded tab does not resume with one enormous step that
+  // tunnels molecules straight through each other.
+  const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
+  const dt = rawDt * timeScale();
+  lastFrame = now;
+
+  // The One Bond tab is a static instrument: no physics, no electrons, nothing
+  // moving unless a nucleus is being dragged. It still runs through this loop
+  // so a drag repaints and the quality tier still governs the frame rate.
+  if (bondTab.on) { stepBondTab(dt); drawBondTab(); drawBarChart(); return; }
+  // The sandbox has no physics at all — only the shells' wobble, so a scene
+  // you are not touching still looks alive.
+  if (sandbox.on) {
+    shellWobble += dt;
+    // Squashed pairs spring apart here, so the scene keeps resolving itself
+    // whether or not you are touching it.
+    if (sbRelax()) { sbRebuildBonds(); sbUpdateReadout(); }
+    drawSandbox();
+    drawBarChart();
+    return;
+  }
+
+  // THE SIM HOLDS WHILE THE CLIP RUNS. Nothing steps, nothing is recorded, and
+  // the world is exactly where it was when the replay ends — the clip is a
+  // recording, so there is nothing for the physics to catch up on.
+  // SCRUBBING HOLDS THE WORLD, exactly as a clip does. The frames are a
+  // recording, so there is nothing for the physics to catch up on afterwards.
+  if (story.scrub) {
+    if (story.playing) {
+      story.idx += rawDt * STORY_HZ;
+      if (story.idx >= story.frames.length - 1) {
+        story.idx = story.frames.length - 1;
+        story.playing = false;
+        syncScrub();
+      }
+      syncScrubValue();
+    }
+    storyShow(story.idx);
+    drawBarChart();
+    return;
+  }
+
+  if (replay.playing) {
+    // THE HEAVIEST TIER, for the length of the clip. The physics is stopped, so
+    // the budget the sub-steps and the collision pass normally take is free,
+    // and the thing on screen is a close-up held still to be looked at. The
+    // tier is put straight back, so a machine that benchmarked into `simple`
+    // keeps `simple` the moment the clip ends.
+    const tier = _quality;
+    _quality = 'hi-res';
+    stepReplay(rawDt);
+    _quality = tier;
+    drawBarChart();
+    return;
+  }
+
+  stepTemperature(rawDt);
+  if (running) {
+    // Sub-step so fast molecules cannot pass through one another in one frame
+    const steps = Math.max(1, Math.ceil(dt / 0.004));
+    for (let k = 0; k < steps; k++) stepWorld(dt / steps);
+    sampleEnergy();
+  }
+  // Electrons run whether or not the sim does. Pause stops the molecules moving
+  // and spinning; it does not stop an atom being an atom, and a frozen electron
+  // reads as a broken picture rather than a paused one. It also means the
+  // molecules are alive on page load, before GO is ever pressed.
+  // Once a frame, never per sub-step: the phase logic is tuned in per-frame units.
+  stepElectrons(dt);
+  shellPhase  += shellSpin * dt;
+  shellWobble += dt;
+  // After the step, so a recorded frame is the world as it ended up, and
+  // before the draw, so the replay a moment triggers starts on the next frame
+  // rather than a frame late.
+  if (running) recordReplay(dt);
+  if (running) recordStory(dt);
+  if (replay.playing) { stepReplay(0); drawBarChart(); return; }
+  drawWorld();
+  drawBarChart();
+}
+
+function startWorldLoop() {
+  if (worldRAF === null) { lastFrame = 0; lastDrawn = 0; worldRAF = requestAnimationFrame(worldLoop); }
+}
+
+function setRunning(on) {
+  running = on;
+  const btn = document.getElementById('goBtn');
+  btn.innerHTML = on ? '&#10073;&#10073; PAUSE' : '&#9654; GO';
+  btn.classList.toggle('running', on);
+  if (on) lastFrame = 0;
+  logAction(on ? 'Started' : 'Paused');
+}
+
 // ─── Init ─────────────────────────────────────────────────────────────────────
 // Start-up, in order. Every other file only defines things (and wires its own
 // event listeners); this one sets the sim going.

@@ -7,7 +7,6 @@
 // between them and you read one going up as the other comes down.
 function fmtKJ(v) { return Math.round(v) + ' kJ/mol'; }
 
-
 // WHAT THE CHART SHOWS, PER TAB.
 //
 // All three tabs read the same quantity in the same units — kJ/mol, One Bond's
@@ -263,4 +262,78 @@ function syncBarPanel() {
   document.documentElement.style.setProperty('--bar-panel-w', BAR_PANEL_W + 'px');
   barChartCanvas.width  = BAR_PANEL_W;
   barChartCanvas.height = Math.max(1, window.innerHeight - tbH - sbH);
+}
+
+// ─── THE BARS' NUMBERS ───────────────────────────────────────────────────────
+//
+// FIELDS IS THE BONDS, EXACTLY: `fieldsKJ()`, printed as it is. It used to be
+// printed less the bar axis's floor, which put it 607 low on hydrogen and 2,721
+// high on methane — a number that came from the bonds and then did not say so.
+//
+// MOTION'S STARTING POINT IS A CHOICE; ITS CHANGES ARE NOT. Nobody can check
+// how much motion a world "has" — the number is on no scale a student knows —
+// so it is set where the picture puts it: the motion number starts at the same
+// ratio to the fields number as the KE line's start is to the fields line's on
+// the graph. From there it moves by exactly what fields gives up or takes,
+// kJ for kJ, which is the one thing about it that is not arbitrary: the two
+// always add to the same total.
+//
+// The start reads the reactants' NOMINAL fields (`curveReactKJ`, fixed at
+// spawn) and the drawn line, so like the line it does not reroll on RESET, and
+// it moves to its new place the moment a temperature is pressed.
+//
+// BUT NEVER LESS THAN THE CLIMB A RUN ACTUALLY MAKES, wherever the reaction can
+// run. Motion pays for every bond that breaks, so a bar that starts below the
+// climb hits zero part way up and stops paying — the total stops being a total.
+//
+// THE CLIMB IS ONE PRODUCT BOND SHORT OF EVERY ATOM FREE. The first product
+// bond forms before the last reactant bond goes, so the fields peak stops that
+// bond short of all-free. Measured, 30 hydrazine runs: the peak never passed
+// 4,790 = 5,181 less one N-H (391); methane's peaked at 7,463 = 7,926 less one
+// O-H (463). Floored at all-free instead, hydrazine's MED bar stood 5,672
+// against fields' 3,819 where the graph has them level; at this floor it is
+// as close to level as it can be without running out. A run that does come
+// fully apart is clamped at zero for that last bond's worth — none of the 30
+// did. The bar otherwise follows the graph: `fromStart` wins wherever it is
+// already above the floor, which is every HIGH.
+function weakestProductBondKJ() {
+  let least = Infinity;
+  for (const k of currentReaction().products || []) {
+    const els = JOIN_STEPS[k];
+    if (!els) continue;
+    for (const bd of moleculeBonds(els)) {
+      const a = els[bd[0]], c = els[bd[1]];
+      least = Math.min(least, bd[2] ? bondDFor(a, c, bd[2]) : bondEnergy(a, c));
+    }
+  }
+  return isFinite(least) ? least : 0;
+}
+function barMotionStartKJ() {
+  const s = graphStartShares();
+  // Scales with fields: at 600 per atom fields is bigger, and motion grows by
+  // the same factor so the two bars keep the line graph's ratio at the start.
+  const fromStart = curveReactKJ * Math.max(0, s.m) / Math.max(1e-6, s.f);
+  if (belowStartTemp()) return fromStart;      // the gate holds: no hump to pay for
+  const climb = Math.max(0, curveFreeKJ - curveReactKJ - weakestProductBondKJ());
+  return Math.max(fromStart, climb);
+}
+function barMotionKJ() {
+  return Math.max(0, barMotionStartKJ() + curveReactKJ - fieldsKJ());
+}
+
+// ONE SCALE FOR BOTH BARS, so the taller bar is the bigger number. Fixed at
+// spawn and tall enough for anything the run can show at any temperature:
+// fields at its peak (every atom free), or motion at its most (the hottest
+// setting, with the products made).
+let barAxisTopKJ = 1;
+function anchorBarAxis() {
+  const save = { L: tempLevel, T: tempTarget, C: tempCurrent };
+  let most = curveFreeKJ;
+  for (const level of Object.keys(TEMP_LEVELS)) {
+    tempLevel = level; tempTarget = tempCurrent = TEMP_LEVELS[level];
+    most = Math.max(most,
+      barMotionStartKJ() + curveReactKJ - Math.min(curveReactKJ, curveProductKJ));
+  }
+  tempLevel = save.L; tempTarget = save.T; tempCurrent = save.C;
+  barAxisTopKJ = Math.max(1, most * 1.1);
 }

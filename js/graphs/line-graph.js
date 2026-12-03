@@ -1,75 +1,113 @@
-// ─── THE BARS' NUMBERS ───────────────────────────────────────────────────────
-//
-// FIELDS IS THE BONDS, EXACTLY: `fieldsKJ()`, printed as it is. It used to be
-// printed less the bar axis's floor, which put it 607 low on hydrogen and 2,721
-// high on methane — a number that came from the bonds and then did not say so.
-//
-// MOTION'S STARTING POINT IS A CHOICE; ITS CHANGES ARE NOT. Nobody can check
-// how much motion a world "has" — the number is on no scale a student knows —
-// so it is set where the picture puts it: the motion number starts at the same
-// ratio to the fields number as the KE line's start is to the fields line's on
-// the graph. From there it moves by exactly what fields gives up or takes,
-// kJ for kJ, which is the one thing about it that is not arbitrary: the two
-// always add to the same total.
-//
-// The start reads the reactants' NOMINAL fields (`curveReactKJ`, fixed at
-// spawn) and the drawn line, so like the line it does not reroll on RESET, and
-// it moves to its new place the moment a temperature is pressed.
-//
-// BUT NEVER LESS THAN THE CLIMB A RUN ACTUALLY MAKES, wherever the reaction can
-// run. Motion pays for every bond that breaks, so a bar that starts below the
-// climb hits zero part way up and stops paying — the total stops being a total.
-//
-// THE CLIMB IS ONE PRODUCT BOND SHORT OF EVERY ATOM FREE. The first product
-// bond forms before the last reactant bond goes, so the fields peak stops that
-// bond short of all-free. Measured, 30 hydrazine runs: the peak never passed
-// 4,790 = 5,181 less one N-H (391); methane's peaked at 7,463 = 7,926 less one
-// O-H (463). Floored at all-free instead, hydrazine's MED bar stood 5,672
-// against fields' 3,819 where the graph has them level; at this floor it is
-// as close to level as it can be without running out. A run that does come
-// fully apart is clamped at zero for that last bond's worth — none of the 30
-// did. The bar otherwise follows the graph: `fromStart` wins wherever it is
-// already above the floor, which is every HIGH.
-function weakestProductBondKJ() {
-  let least = Infinity;
-  for (const k of currentReaction().products || []) {
-    const els = JOIN_STEPS[k];
-    if (!els) continue;
-    for (const bd of moleculeBonds(els)) {
-      const a = els[bd[0]], c = els[bd[1]];
-      least = Math.min(least, bd[2] ? bondDFor(a, c, bd[2]) : bondEnergy(a, c));
-    }
+// ─── The line graph ───────────────────────────────────────────────────────────
+// The energy line graph under the Reactions tab: its frame and axis
+// (drawGraphFrame, shared with the followed atom's graph), then the world's
+// two lines (drawEnergyGraph). Its knobs are in config/graph-tuning.js; the
+// curve's numbers in graphs/curve.js and graphs/curve-anchor.js.
+
+function drawGraphFrame(title) {
+  const W = graphCanvas.width, H = graphCanvas.height;
+  const PADX = 12, TOP = 6, AXIS = H - 34, gH = AXIS - TOP;
+  graphCtx.clearRect(0, 0, W, H);
+
+  const LIGHT = document.body.classList.contains('screenshot-mode');
+  const gridCol = LIGHT ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.06)';
+  const axisCol = LIGHT ? 'rgba(0,0,0,0.55)' : 'rgba(0,200,255,0.35)';
+  const textCol = LIGHT ? 'rgba(0,0,0,0.70)' : 'rgba(150,220,255,0.65)';
+  const dimCol  = LIGHT ? 'rgba(0,0,0,0.42)' : 'rgba(150,220,255,0.38)';
+  const motionCol   = LIGHT ? '#000'             : GRAPH_MOTION_COLOR;
+  // The field series takes the hot end of the lobe ramp, so the line and the
+  // thing it measures are the same colour on screen.
+  const fieldsCol   = LIGHT ? '#8a3fa8'          : GRAPH_FIELDS_COLOR;
+  const motionGlow  = LIGHT ? 'rgba(0,0,0,0)'    : GRAPH_MOTION_GLOW;
+
+  const LEAD = GRAPH_SHELF;          // see config/graph-tuning.js
+  const px = (p) => PADX + (LEAD + p * (1 - 2 * LEAD)) * (W - PADX * 2);
+  const pxL = PADX, pxR = W - PADX;
+
+  graphCtx.strokeStyle = gridCol;
+  graphCtx.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const y = TOP + gH * (1 - i / 4);
+    graphCtx.beginPath(); graphCtx.moveTo(0, y); graphCtx.lineTo(W, y); graphCtx.stroke();
   }
-  return isFinite(least) ? least : 0;
-}
-function barMotionStartKJ() {
-  const s = graphStartShares();
-  // Scales with fields: at 600 per atom fields is bigger, and motion grows by
-  // the same factor so the two bars keep the line graph's ratio at the start.
-  const fromStart = curveReactKJ * Math.max(0, s.m) / Math.max(1e-6, s.f);
-  if (belowStartTemp()) return fromStart;      // the gate holds: no hump to pay for
-  const climb = Math.max(0, curveFreeKJ - curveReactKJ - weakestProductBondKJ());
-  return Math.max(fromStart, climb);
-}
-function barMotionKJ() {
-  return Math.max(0, barMotionStartKJ() + curveReactKJ - fieldsKJ());
+
+  // The halfway mark, where every molecule is in pieces and the reaction turns
+  // around. It is the one landmark on this axis worth drawing.
+  graphCtx.save();
+  graphCtx.setLineDash([3, 4]);
+  graphCtx.strokeStyle = dimCol;
+  graphCtx.lineWidth = 1;
+  graphCtx.beginPath();
+  graphCtx.moveTo(px(0.5), TOP); graphCtx.lineTo(px(0.5), AXIS);
+  graphCtx.stroke();
+  graphCtx.restore();
+
+  graphCtx.save();
+  graphCtx.shadowBlur = LIGHT ? 0 : 6;
+  graphCtx.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : 'rgba(0,200,255,0.5)';
+  graphCtx.strokeStyle = axisCol;
+  graphCtx.lineWidth = 1;
+  graphCtx.beginPath(); graphCtx.moveTo(0, AXIS); graphCtx.lineTo(W, AXIS); graphCtx.stroke();
+  graphCtx.restore();
+
+  // The axis says what it is. A reaction coordinate with no words on it is just
+  // a squiggle, and the two ends are the whole reason for drawing it this way.
+  //
+  // Only ONE label is centred under the axis — the title. The halfway mark
+  // carries no words at all: the dashed line is enough to show where it is, and
+  // every version that named it — stacked under the title, running up the line,
+  // sitting on the line in a backed pill — was a label looking for somewhere to
+  // not be in the way.
+  graphCtx.save();
+  graphCtx.fillStyle = textCol;
+  graphCtx.font = '700 18px Lexend, sans-serif';
+  graphCtx.textBaseline = 'middle';
+  graphCtx.textAlign = 'left';
+  graphCtx.fillText('REACTANTS', PADX, AXIS + 15);
+  graphCtx.textAlign = 'right';
+  graphCtx.fillText('PRODUCTS', W - PADX, AXIS + 15);
+  graphCtx.textAlign = 'center';
+  graphCtx.fillStyle = dimCol;
+  graphCtx.font = '700 8px Lexend, sans-serif';
+  graphCtx.fillText(title, W / 2, AXIS + 25);
+  graphCtx.restore();
+
+  return { W, H, PADX, TOP, AXIS, gH, px, pxL, pxR, LIGHT,
+           gridCol, axisCol, textCol, dimCol, motionCol, fieldsCol, motionGlow };
 }
 
-// ONE SCALE FOR BOTH BARS, so the taller bar is the bigger number. Fixed at
-// spawn and tall enough for anything the run can show at any temperature:
-// fields at its peak (every atom free), or motion at its most (the hottest
-// setting, with the products made).
-let barAxisTopKJ = 1;
-function anchorBarAxis() {
-  const save = { L: tempLevel, T: tempTarget, C: tempCurrent };
-  let most = curveFreeKJ;
-  for (const level of Object.keys(TEMP_LEVELS)) {
-    tempLevel = level; tempTarget = tempCurrent = TEMP_LEVELS[level];
-    most = Math.max(most,
-      barMotionStartKJ() + curveReactKJ - Math.min(curveReactKJ, curveProductKJ));
-  }
-  tempLevel = save.L; tempTarget = save.T; tempCurrent = save.C;
-  barAxisTopKJ = Math.max(1, most * 1.1);
+// THE GRAPH'S VERTICAL SCALE, for the graph and for anything that has to agree
+// with it — the bar chart reads the same number. FIXED AT SPAWN, from
+// `curveTotalHiKJ`; see drawEnergyGraph for why it is shared by both lines.
+function graphAxisTopKJ() {
+  const motionAtHigh = Math.max(1, curveTotalHiKJ - curveReactKJ);
+  // At the graph's own 500 per atom, not the bars' 600: see GRAPH_FREE_ATOM.
+  const free = curveFreeKJ * GRAPH_FREE_ATOM / SB_FREE_ATOM;
+  return Math.max(1, Math.max(motionAtHigh, free) * GRAPH_HEADROOM);
+}
+
+function heldMotionKJ() {
+  if (!belowStartTemp()) return curveMotionKJ(0);
+  const needKJ = drawnBarrierKJ() * reactionCurveGain();
+  const rank = TEMP_RANK[reactionStartsAt()] || 3;
+  const held = Math.max(1, rank - 1);                // the step below the gate
+  const here = TEMP_LEVELS[tempLevel] || TEMP_LOW;
+  const rel  = Math.min(1, (here / held) * (here / held));   // energy goes as T²
+  return needKJ * HELD_TOP * rel;
+}
+
+// WHERE THE TWO LINES START, as shares of the graph's band — the same
+// arithmetic drawEnergyGraph does at p = 0, offsets and all. The bars take the
+// motion number's starting point from this; see barMotionKJ.
+function graphStartShares() {
+  const top = graphAxisTopKJ();
+  const f = fieldsDrawnKJ(0) / top + fieldsDrawOffset(0);
+  const cold = graphAlwaysFull ? false : !reactionCanStart();
+  let m;
+  if (cold) m = heldMotionKJ() / top;
+  else m = (belowStartTemp() ? heldMotionKJ() : motionDrawnKJ(0)) / top
+         + reactionMotionStart() - fieldsDropOffset(0);
+  return { f, m };
 }
 
 function drawEnergyGraph() {
@@ -246,7 +284,6 @@ function drawEnergyGraph() {
   if (!cold) motionPts.forEach((pt, n) => {
     pt.y -= gH * (reactionMotionStart() - fieldsDropOffset(atP[n]));
   });
-
 
   // `dash` makes a dotted line: the fields curve is dotted so it reads as a
   // different kind of thing from motion's solid one, not just a different colour.
