@@ -242,7 +242,7 @@ function sbTotalEnergy() {
   return e;
 }
 
-// ── SHOW ENERGY BETWEEN UNPAIRED ELECTRONS──────────────────────────────────────────
+// ── SHOW ENERGY BETWEEN UNPAIRED ELECTRONS ─────────────────────────────────
 // The readout has always counted SB_FREE_ATOM for every atom in the scene,
 // bonded or not, and the picture has only ever drawn the bonds. So a screen of
 // loose atoms read "6,000 kJ/mol" over an empty black field, which is the one
