@@ -1,0 +1,238 @@
+// ─── Formula readout ──────────────────────────────────────────────────────────
+const SUBS = '\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089';
+const sub = (n) => String(n).split('').map(d => SUBS[+d]).join('');
+
+// ['H','H'] -> 'H₂';  ['H','O','H'] -> 'H₂O'.  Carbon first, then hydrogen, then
+// the rest alphabetically — the usual Hill ordering for a formula.
+function formulaOf(els) {
+  const count = {};
+  for (const e of els) count[e] = (count[e] || 0) + 1;
+  // The hydroxyl radical is written OH by everyone, though strict Hill ordering
+  // would make it HO. Water stays H2O, which Hill gets right.
+  if (els.length === 2 && count.H === 1 && count.O === 1) return 'OH';
+  // THE HYDRIDES ARE WRITTEN THE OTHER WAY ROUND, and ammonia is the one here:
+  // strict Hill gives H₃N, and nobody writes that. The same goes for the
+  // fragments a decomposing ammonia leaves on the way down — NH₂ and NH — so
+  // the rule is "nitrogen leads any molecule that is only nitrogen and
+  // hydrogen", which carries all three without naming any of them. Carbon
+  // already leads by Hill, so methane needs nothing.
+  if (count.N && Object.keys(count).every(e => e === 'N' || e === 'H')) {
+    return 'N' + (count.N > 1 ? sub(count.N) : '') +
+           (count.H ? 'H' + (count.H > 1 ? sub(count.H) : '') : '');
+  }
+  const rank = (e) => e === 'C' ? 0 : e === 'H' ? 1 : 2;
+  return Object.keys(count)
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(e => e + (count[e] > 1 ? sub(count[e]) : ''))
+    .join('');
+}
+
+// Shows what is in the world: the distinct species and how many of each. Two
+// fixed slots, each a "xN" count beside a formula. Slot 1 always holds its
+// space (a dash in an empty world) and slot 2 goes visibility:hidden rather
+// than display:none when there is only one species, so the pink box never
+// changes width.
+function updateSpeciesCounters() {
+  const slots = [
+    { count: document.getElementById('sp1Count'), formula: document.getElementById('sp1Formula') },
+    { count: document.getElementById('sp2Count'), formula: document.getElementById('sp2Formula'),
+      box:   document.getElementById('sp2Slot') },
+  ];
+  if (!slots[0].formula) return;
+
+  const tally = new Map();
+  for (const b of world.bodies) {
+    const f = formulaOf(b.els);
+    tally.set(f, (tally.get(f) || 0) + 1);
+  }
+  // Biggest populations first. Before bonds could break there were only ever
+  // two species and the order never mattered; now a broken world can hold four
+  // (H2, O2, H, O) with only two slots to show them in, so the two slots at
+  // least go to the two there are most of, rather than to whichever happens to
+  // sit earliest in world.bodies.
+  const rows = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+
+  slots.forEach((slot, k) => {
+    const [formula, n] = rows[k] || [];
+    slot.count.textContent   = formula ? '×' + n + ' ' : '';
+    slot.formula.textContent = formula || '—';
+    if (slot.box) slot.box.style.visibility = formula ? '' : 'hidden';
+  });
+}
+
+
+// ─── Molecule icons (NEW button, speed dial, Atoms mode button) ─────────────
+// Same hollow-shell look as drawAtom, at icon scale and independent of the
+// quality setting (these canvases are tiny and redraw at ~15 fps).
+function drawAtomIcon(c, px, py, el, R) {
+  const e = ELEMENTS[el];
+  const r = R * e.rScale;
+  // A plain ring with a faint wash — the scene's travelling arrow is unreadable
+  // at icon size, so the icons just carry the element's colour and relative size.
+  // An element with a body is opaque — that is the whole of what makes carbon
+  // read as black — so the wash is solid for it and a tenth for everyone else.
+  c.fillStyle = rgba(e.rgb, e.body ? 1 : 0.10);
+  c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fill();
+  // The ring is drawn in the element's INK, which for carbon is not its colour:
+  // a black ring on a black disc is not a ring.
+  c.strokeStyle = rgba(elemInk(el), 0.95);
+  c.lineWidth   = Math.max(1, r * 0.14);
+  c.beginPath(); c.arc(px, py, r * 0.95, 0, Math.PI * 2); c.stroke();
+}
+
+// Atom offsets in units of one H radius, re-centred, plus the half-extents
+// needed to fit the molecule to a canvas.
+//
+// Read from `moleculeGeometry`, the same layout the world is built from, so a
+// molecule that is not a row draws as the shape it actually is. Dividing by
+// ATOM_RADIUS is what puts it in H-radius units; for a diatomic that comes back
+// to the same two numbers this used to compute from the bond length directly.
+function moleculeIconLayout(els) {
+  const geo = moleculeGeometry(els);
+  const xs = geo.map(g => g.lx / ATOM_RADIUS), ys = geo.map(g => g.ly / ATOM_RADIUS);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const rel = geo.map((g, k) => ({ x: xs[k] - cx, y: ys[k] - cy }));
+  return {
+    rel,
+    halfW: Math.max(...els.map((e, k) => Math.abs(rel[k].x) + ELEMENTS[e].rScale)),
+    halfH: Math.max(...els.map((e, k) => Math.abs(rel[k].y) + ELEMENTS[e].rScale)),
+  };
+}
+
+// Draws `els` as a molecule centred in `canvas`, scaled to fit. `jitter` is an
+// optional shared {x, y} wobble so the icon looks alive.
+function drawMoleculeIcon(canvas, els, jitter = null, pad = 3) {
+  if (!canvas) return;
+  const c = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  c.clearRect(0, 0, w, h);
+  const { rel, halfW, halfH } = moleculeIconLayout(els);
+  const R  = Math.min((w / 2 - pad) / halfW, (h / 2 - pad) / halfH);
+  const cx = w / 2 + (jitter ? jitter.x : 0);
+  const cy = h / 2 + (jitter ? jitter.y : 0);
+  // Layer order here too, so carbon lands on top of the oxygens around it
+  // rather than under them — the same reason the scene sorts.
+  byLayer(els.map((el, k) => ({ el, k })))
+    .forEach(p => drawAtomIcon(c, cx + rel[p.k].x * R, cy + rel[p.k].y * R, p.el, R));
+}
+
+
+// One loop for every live toolbar icon, at ~15 fps. Each gets its own wobble so
+// they do not all drift in lockstep. (The speed dial used to run a second rAF
+// loop of its own at the full frame rate, for an icon 46 px across.)
+const ICON_CANVASES = [
+  // The reaction button's molecules are no longer in here: they are the real
+  // renderer now, with electrons that move — see LIVE_SPECIES_CANVASES.
+  // Both view buttons carry the same icon. They are two pictures of the same
+  // thing, so the button should say which VIEW you get, not pretend the
+  // molecule differs between them. Each keeps its own jitter so they do not
+  // wobble in lockstep.
+  { id: 'shellsModeIcon',      pad: 1, wobble: 0.4, jitter: { x: 0, y: 0 } },
+  { id: 'spaceModeIcon',       pad: 1, wobble: 0.4, jitter: { x: 0, y: 0 } },
+];
+
+// ── THE REACTION BUTTON'S PICTURES ──────────────────────────────────────────
+// Not the flat rings `drawMoleculeIcon` makes. These are the scene's own
+// renderer — nucleus, shells, inner electrons, valence electrons in their
+// Lewis seats, and the bond's field lobe — at thumbnail size, with the
+// electrons MOVING, because the molecule on the button should be the same
+// object as the molecule in the world rather than a diagram of it.
+//
+// THE LOBES ARE DRAWN ONCE AND KEPT. Nothing about them changes: a reactant on
+// a button is always at rest, so its field is always the floor of the ramp.
+// Only the electrons move. Re-running `drawFieldHeatmap` every frame would
+// also mean resizing the shared field buffer twice a frame — the world's is
+// ~993x435 of Float32 and the thumbnails' is tiny — which is megabytes of
+// churn a frame for a picture that does not change.
+const _speciesPicCache = new Map();
+
+function speciesPic(key, w, h) {
+  const ck = key + ':' + w + 'x' + h;
+  let pic = _speciesPicCache.get(ck);
+  if (pic) return pic;
+
+  const shape = moleculeGeometry(SPECIES[key].els);
+  // The molecule's extent, halos included, then the scale that fits it.
+  let L = 0, R = 0, T = 0, B = 0;
+  for (const a of shape) {
+    const r = valenceRadius(a.el);
+    L = Math.max(L, r - a.lx); R = Math.max(R, r + a.lx);
+    T = Math.max(T, r - a.ly); B = Math.max(B, r + a.ly);
+  }
+  const k = Math.min(w / Math.max(1, L + R), h / Math.max(1, T + B)) * 0.94;
+  // Atoms stay in BOX coordinates and the transform only scales about the
+  // centre — the field buffer is indexed in the box's own pixels and clamps at
+  // 0, so an atom at a negative coordinate would lose its lobe.
+  const cx = w / 2 / k + (L - R) / 2, cy = h / 2 / k + (T - B) / 2;
+  const A = shape.map(a => ({ el: a.el, x: cx + a.lx, y: cy + a.ly }));
+
+  // The scene's own bonding rules, run on this shape in isolation, so the
+  // picture shows the bonds and the ORDERS the reaction will actually spawn.
+  const saved = sandbox.atoms;
+  sandbox.atoms = A;
+  sbRebuildBonds();
+  const bonds = sandbox.bonds;
+  sandbox.atoms = saved;
+  sbRebuildBonds();
+
+  const lobes = document.createElement('canvas');
+  lobes.width = Math.ceil(w / k); lobes.height = Math.ceil(h / k);
+  if (bonds.length) {
+    drawFieldHeatmap(lobes.getContext('2d'), bonds.map(b => ({
+      x1: A[b.i].x, y1: A[b.i].y, x2: A[b.k].x, y2: A[b.k].y,
+      mag: bondShownMag(b.D) * BOND_FIELD_FLOOR * b.contact
+           * BOND_FIELD_GAIN * BOND_FIELD_BOOST,
+      squeeze: BOND_FIELD_SQUEEZE, load: 0,
+    })), lobes.width, lobes.height,
+      { width: BOND_FIELD_WIDTH, gain: BOND_FIELD_GAIN, colormap: BOND_COLORMAP });
+  }
+
+  pic = { A, bonds, k, lobes };
+  _speciesPicCache.set(ck, pic);
+  return pic;
+}
+
+// One frame of one species. The electrons read the world's own `shellWobble`
+// and `shellPhase`, so the buttons breathe in time with the scene.
+function drawSpeciesLive(cv, key) {
+  if (!cv) return;
+  const w = cv.width, h = cv.height;
+  const c = cv.getContext('2d');
+  const pic = speciesPic(key, w, h);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, w, h);
+  c.setTransform(pic.k, 0, 0, pic.k, 0, 0);
+  c.drawImage(pic.lobes, 0, 0);
+  const P = byLayer(pic.A);
+  for (const p of P) {
+    drawAtomBody(c, p.x, p.y, p.el, valenceRadius(p.el));
+    drawShellBands(c, p.x, p.y, p.el, valenceRadius(p.el),
+                   elemShellInk(p.el), worldNucleusR(p.el));
+  }
+  for (const p of P) drawInnerElectrons(c, p);
+  for (const p of P) drawNucleons(c, p.x, p.y, p.el, shellWobble, WORLD_NUCLEON_R);
+  sbDrawValenceElectrons(c, pic.A, pic.bonds);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// Every live species canvas on the toolbar, rebuilt whenever the button or the
+// menu is. Each carries the species it draws, so the loop needs to know nothing
+// about which is which.
+const LIVE_SPECIES_CANVASES = [];
+
+let _iconLast = -67;
+function toolbarIconLoop(now) {
+  if (now - _iconLast >= 67) {   // ~15 fps
+    _iconLast = now;
+    for (const ic of ICON_CANVASES) {
+      ic.jitter.x = (ic.jitter.x + (Math.random() - 0.5) * ic.wobble) * 0.78;
+      ic.jitter.y = (ic.jitter.y + (Math.random() - 0.5) * ic.wobble) * 0.78;
+      drawMoleculeIcon(document.getElementById(ic.id), SPECIES.H2.els, ic.jitter, ic.pad);
+    }
+    for (const lc of LIVE_SPECIES_CANVASES) {
+      if (lc.cv.isConnected && lc.cv.offsetParent !== null) drawSpeciesLive(lc.cv, lc.key);
+    }
+  }
+  requestAnimationFrame(toolbarIconLoop);
+}
