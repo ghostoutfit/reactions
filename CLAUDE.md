@@ -6284,6 +6284,15 @@ additive white-to-pink radial glow between the nuclei, steady (a shimmer
 read as a pulse and was removed). Dev
 sliders: "One Bond squeeze glow" (3.0) and "squeeze size" (1.5).
 
+**Followed-atom graph: always the curve, dotted.** It used to go flat whenever
+the world was too cold to react; now it draws the atom's reactant -> free ->
+product curve at every temperature, as the world's fields line does, with the
+same dots. That exposed an old marker bug: `atomSideWeight` sorted atoms by
+bond type, and hydrazine's N–H (also NH3's) and N–N (matched N2) put an N in an
+untouched N2H4 at 0.75. A molecule that IS a reactant or product species now
+returns that side outright; the bond count is only for intermediates. Checked:
+every reactant atom at 0 in all three reactions, every finished product at 1.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

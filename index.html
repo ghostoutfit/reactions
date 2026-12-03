@@ -7546,6 +7546,14 @@ function pairInSpeciesList(list, elA, elB) {
 }
 function atomSideWeight(body, i) {
   const R = reactantSpeciesList(), P = productSpeciesList();
+  // A WHOLE REACTANT OR PRODUCT IS THAT, whatever its bonds look like. Bond
+  // types are shared between the two sides — hydrazine's N–H is also
+  // ammonia's, and its N–N matched N2 — so the bond count put an N in an
+  // untouched N2H4 three-quarters of the way to the products before anything
+  // had happened. The bond count is for intermediates, which are neither.
+  const key = speciesKey(body.els);
+  if (R.some(els => speciesKey(els) === key)) return -1;
+  if (P.some(els => speciesKey(els) === key)) return 1;
   let w = 0;
   for (const bd of body.bonds) {
     if (bd[0] !== i && bd[1] !== i) continue;
@@ -8581,24 +8589,24 @@ function drawAtomGraph(t) {
   // peak, and where it ends up. Three points, which is the whole of what one
   // atom's reaction coordinate has to say, drawn through the same monotone
   // spline the world's line uses so the two read as the same kind of object.
-  // A cold world has nowhere to go, for one atom as for all of them — see
-  // reactionCanStart. Flat, at the energy this atom is actually holding.
+  // DRAWN COLD TOO. It used to go flat when the world was too cold to react,
+  // but the world's own fields curve is drawn whatever the temperature — it is
+  // the reaction's map, not a record of what has happened — so the atom's is
+  // too. Only motion is held back in the cold, and this graph has no motion.
   const pts = [];
-  if (!reactionCanStart()) {
-    pts.push({ x: px(0), y: py(E) }, { x: px(1), y: py(E) });
-  } else {
   if (E0 != null) pts.push({ x: px(0),   y: py(E0) });
   pts.push({ x: px(0.5), y: py(SB_FREE_ATOM) });
   if (E1 != null) pts.push({ x: px(1),   y: py(E1) });
-  }
   if (pts.length > 1) {
     // Shelves at both ends, as the world's graph has: this curve is a statement
     // about states, not a path being walked, so both ends are known from the
     // start and there is no future to leave blank.
     const line = [{ x: pxL, y: pts[0].y }, ...pts,
                   { x: pxR, y: pts[pts.length - 1].y }];
-    for (const [lw, blur, alpha] of [[6, 20, 0.22], [2, 8, 0.75]]) {
+    // Dotted, the same dots and passes as the world's fields line.
+    for (const [lw, blur, alpha] of [[6, 20, 0.22], [3, 8, 0.9]]) {
       graphCtx.save();
+      graphCtx.setLineDash([0, 6]);
       graphCtx.globalAlpha = alpha;
       graphCtx.shadowBlur = LIGHT ? 0 : blur;
       graphCtx.shadowColor = fieldsCol;
