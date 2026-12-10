@@ -199,8 +199,6 @@ function setReaction(id, respawn = true) {
   const want = REACTIONS[id].amount;
   if (want != null && want !== reactantAmount) {
     reactantAmount = want;
-    const sl = document.getElementById('amountSlider');
-    if (sl) { sl.value = want; const v = document.getElementById('amountVal'); if (v) v.textContent = '\u00d7' + want; }
   }
   applyReactantAmount(false);          // the reaction's unit, taken reactantAmount times
 
@@ -314,22 +312,6 @@ function setStrongProducts(on) {
   }
   logAction('Strong products ' + (strongWater ? 'on' : 'off'));
 }
-
-// ── The amount slider ───────────────────────────────────────────────────────
-(function bindAmount() {
-  const sl  = document.getElementById('amountSlider');
-  const val = document.getElementById('amountVal');
-  if (!sl) return;
-  sl.max = REACTANT_AMOUNT_MAX;
-  sl.value = reactantAmount;
-  val.textContent = '\u00d7' + reactantAmount;
-  sl.addEventListener('input', () => {
-    reactantAmount = parseInt(sl.value, 10);
-    val.textContent = '\u00d7' + reactantAmount;
-    applyReactantAmount();            // rewrites composition, syncs dev dials, respawns
-    logAction('Amount \u00d7' + reactantAmount);
-  });
-})();
 
 function setViewModeActive(targetBtn) {
   document.querySelectorAll('.awheel-item[data-view]').forEach(b =>

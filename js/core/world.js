@@ -756,7 +756,7 @@ function spawnWorld() {
   reactantEase = 1;
   spinCapHits = 0; floorTopUps = 0; energyCreated = 0; fieldsReturned = 0;
   breakCount = 0; vibPeak = 0; breakCostPaid = 0;
-  joinCount = 0; recombLatched = false;
+  joinCount = 0; recombLatched = false; recombOpenAt = 0;
   syncTempButtons();            // a new run opens the temperature back up
   pullEnter.clear();            // no pair from the old world is still in range
   resetEnergyTrace();

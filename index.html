@@ -89,27 +89,15 @@
             <button class="awheel-item temp-btn" data-temp="high" style="flex:1 1 0;min-width:0;">HIGH</button>
           </div>
         </div>
-        <!-- How much to spawn, as whole units of the balanced equation, so the
-             reaction can never come out unbalanced however far this is pushed.
-             It sits in the slot STRONG PRODUCTS used to have, and is the same
-             height, so nothing in this box shifts; strong products is now
-             always on and its switch moved to the dev panel. The readout is
-             fixed-width and the label never changes length, so dragging the
-             slider cannot resize the group. -->
-        <div id="amountGroup" style="display:flex;flex-direction:column;gap:2px;align-items:stretch;width:100%;min-width:0;">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;">
-            <span style="font-size:9px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.5;">Amount</span>
-            <span id="amountVal" style="font-size:14px;font-weight:700;color:var(--accent1);min-width:24px;text-align:right;">&times;7</span>
-          </div>
-          <input type="range" id="amountSlider" min="1" max="8" step="1" value="7" style="width:100%;min-width:0;">
-        </div>
-        <div id="speciesCounters" style="display:flex;gap:5px;justify-content:center;">
-          <div style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;padding:3px 5px;text-align:center;font-size:11px;color:var(--text-dim);line-height:1.15;white-space:nowrap;">
-            <span id="sp1Count" style="font-size:13px;font-weight:700;opacity:0.85;">&times;2&nbsp;</span><span id="sp1Formula" style="color:var(--accent1);font-weight:700">H&#8322;</span>
-          </div>
-          <div id="sp2Slot" style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;padding:3px 5px;text-align:center;font-size:11px;color:var(--text-dim);line-height:1.15;white-space:nowrap;">
-            <span id="sp2Count" style="font-size:13px;font-weight:700;opacity:0.85;">&times;0&nbsp;</span><span id="sp2Formula" style="color:var(--accent1);font-weight:700">H&#8322;</span>
-          </div>
+        <!-- What is in the world, as the equation's own species: the reactants
+             stacked in the left column and the products stacked in the right,
+             the way the equation reads. Every species in the reaction always
+             has its slot, so the products read x0 before anything has formed
+             and the columns never change shape mid-run. The columns are equal
+             width whatever they hold. Filled by updateSpeciesCounters(). -->
+        <div id="speciesCounters" style="display:flex;gap:5px;">
+          <div id="reactantCounters" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;"></div>
+          <div id="productCounters" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;"></div>
         </div>
       </div>
 

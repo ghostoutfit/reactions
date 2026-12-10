@@ -79,7 +79,32 @@ function drawWorld() {
   drawFollowHighlight();
 
   ctx.restore();
+  if (replay.playing) drawReplayBanner();
   drawEnergyGraph();
+}
+
+// "REPLAY", large and outlined across the top of the scene, fading slowly in
+// and out for as long as a clip plays. In screen pixels, after the camera is
+// undone, so the close-up's zoom does not scale it. Placed in the top third:
+// the followed atom is in the middle of the band during a clip.
+function drawReplayBanner() {
+  const t = performance.now() / 1000;
+  const blink = 0.5 + 0.5 * Math.cos(2 * Math.PI * t / Math.max(0.1, replayBlinkSec));
+  const colour = getComputedStyle(document.body).getPropertyValue('--accent1').trim() || '#ff2d78';
+  const px = replayBannerPx;
+  ctx.save();
+  ctx.globalAlpha = 0.25 + 0.75 * blink;
+  ctx.font = `700 ${px}px Lexend, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = Math.round(px * 0.08) + 'px';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(2, px / 30);
+  ctx.strokeStyle = colour;
+  ctx.shadowColor = colour;
+  ctx.shadowBlur = px / 5;
+  ctx.strokeText('REPLAY', sceneW() / 2, world.top + world.h * sceneZoom * 0.2);
+  ctx.restore();
 }
 
 // ── Shells view, on the main tab ────────────────────────────────────────────

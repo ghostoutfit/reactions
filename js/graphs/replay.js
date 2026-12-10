@@ -22,6 +22,11 @@
 let replayOn       = true;    // the dev toggle
 let replayRate     = 0.25;    // how fast the clip runs, x real time
 let replayZoom     = 1.9;     // x the scene zoom, while it plays
+// THE WORD "REPLAY" over the scene while a clip plays, so a held, zoomed-in
+// world is never mistaken for the live one. Outlined Lexend, slowly fading in
+// and out; see drawReplayBanner.
+let replayBannerPx = 120;     // font size, px
+let replayBlinkSec = 2.0;     // one full fade out and back in, s
 // A JOIN IS USUALLY THE SECOND HALF OF SOMETHING. A followed oxygen goes free,
 // then makes an OH, then makes a water — three moments inside a few seconds —
 // and at 2.5 s the cooldown swallowed two of them. It is here to stop the sim
@@ -56,6 +61,9 @@ const replay = {
   loop: false,      // the button's own mode: run it again and again
   holdUntil: 0,     // no new replay before here — see the cooldown
   partners: null,   // who the followed atom shared a body with last frame
+  kind: null,       // 'break' or 'join': what the sequence being caught is
+  lastKind: null,   // ...and what the last clip was, for the cooldown
+  pending: null,    // { t, kind }: a moment of the other kind, caught next
 };
 
 // The camera during playback, in world coordinates, or null for the ordinary
@@ -101,6 +109,12 @@ function replayPartnersOf(t) {
   return t.body.atoms.map(a => a.uid).sort().join(',');
 }
 
+// BREAKS AND JOINS ARE SEPARATE MOMENTS. The atom's body getting bigger is a
+// join; anything else that changes who it is with is a break.
+function replayKindOf(now, was) {
+  return now.split(',').length > was.split(',').length ? 'join' : 'break';
+}
+
 function recordReplay(dt) {
   if (!replayOn || !followOn || replay.playing) { replay.partners = null; return; }
   const t = followTarget();
@@ -119,6 +133,17 @@ function recordReplay(dt) {
   const now = replayPartnersOf(t);
   const was = replay.partners;
   replay.partners = now;
+  const changed = was !== null && now !== was;
+  const kind = changed ? replayKindOf(now, was) : null;
+
+  // A moment of the other kind cut the last clip short; it is caught now that
+  // the clip has played, and the cooldown does not apply to it. Its frames are
+  // still in the ring, which does not move while a clip plays.
+  if (replay.pending && replay.eventAt === null) {
+    replay.eventAt = replay.eventStart = replay.pending.t;
+    replay.kind = replay.pending.kind;
+    replay.pending = null;
+  }
 
   // POST-ROLL. The moment is only half the clip; a replay that stops dead on
   // the frame the bond changed shows you the approach and not the result.
@@ -127,25 +152,41 @@ function recordReplay(dt) {
     // one thing to watch, not two, and they can land a single frame apart — so
     // the clip grows to hold the whole sequence and the camera settles on the
     // LAST of them, which is where the atoms have converged.
-    if (was !== null && now !== was && replay.t - replay.eventStart < REPLAY_RUN) {
+    //
+    // ONLY THE SAME KIND EXTENDS IT. A break followed by a join is two moments
+    // and gets two clips: the clip so far ends on the frame before the join,
+    // and the join is caught as soon as it has played.
+    if (changed && kind !== replay.kind) {
+      const at = replay.eventAt, from = replay.eventStart;
+      replay.eventAt = null;
+      replay.pending = { t: replay.t, kind };
+      startReplay(replay.frames.filter(x => x.t >= from - REPLAY_PRE && x.t < replay.t),
+                  at, replay.kind);
+      return;
+    }
+    if (changed && replay.t - replay.eventStart < REPLAY_RUN) {
       replay.eventAt = replay.t;
       return;
     }
     if (replay.t - replay.eventAt >= REPLAY_POST) {
       const at = replay.eventAt, from = replay.eventStart;
       replay.eventAt = null;
-      startReplay(replay.frames.filter(x => x.t >= from - REPLAY_PRE), at);
+      startReplay(replay.frames.filter(x => x.t >= from - REPLAY_PRE), at, replay.kind);
     }
     return;
   }
-  if (was === null || now === was) return;
-  if (replay.t < replay.holdUntil) return;   // one moment at a time
+  if (!changed) return;
+  // One moment at a time — but only against a clip of the same kind. The
+  // first join after a break is the next half of the story, not a repeat.
+  if (replay.t < replay.holdUntil && kind === replay.lastKind) return;
   replay.eventAt = replay.t;
   replay.eventStart = replay.t;
+  replay.kind = kind;
 }
 
-function startReplay(frames, eventAt) {
+function startReplay(frames, eventAt, kind = null) {
   if (!frames || frames.length < 2) return;
+  replay.lastKind = kind;
   // Where the atom is ON the frame it happens, not where it is now — see
   // replayCamAt. Falls back to the last frame if the moment is somehow not in
   // the clip, which cannot happen while the post-roll is what builds it.
@@ -159,7 +200,7 @@ function startReplay(frames, eventAt) {
   const shift = toroidWorld
     ? { x: world.w / 2 - at.cam.x, y: world.h / 2 - at.cam.y }
     : null;
-  replay.clip = { frames: frames.slice(), eventAt, shift,
+  replay.clip = { frames: frames.slice(), eventAt, shift, kind,
                   at: shift ? { x: world.w / 2, y: world.h / 2 }
                             : { x: at.cam.x, y: at.cam.y } };
   // KEPT, ALL OF THEM, so the run can be played back as a reel. Bounded, because
@@ -202,6 +243,8 @@ function forgetReplay() {
   replay.loop = false;
   replay.holdUntil = 0;
   replay.partners = null;
+  replay.kind = replay.lastKind = null;
+  replay.pending = null;
   replayCam = null;
   replayShown = null;
   replayShownP = null;

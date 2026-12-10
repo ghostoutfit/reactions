@@ -622,6 +622,7 @@ function joinBodies(a, b, els) {
 
 let joinCount = 0;            // diagnostics: molecules put back together
 let recombLatched = false;    // every original molecule has come apart
+let recombOpenAt  = 0;        // world.time joins may start; see recombOpenDelay
 // How far apart each pair was when it came into range, so the pull's work can
 // be read off as a potential difference. Keyed by the two body ids; an entry
 // lives exactly as long as the pair is in range.
@@ -636,8 +637,12 @@ function stepRecombination(dt) {
   if (!recombLatched) {
     if (!world.bodies.length || !world.bodies.every(b => b.els.length === 1)) return;
     recombLatched = true;
-    logAction('All atoms separated — recombination open');
+    recombOpenAt = world.time + recombOpenDelay;
+    logAction('All atoms separated — recombination opens in ' + recombOpenDelay.toFixed(1) + ' s');
   }
+  // No pull and no turning either while it waits: the fragments of the last
+  // break are meant to be seen flying apart, not already steering together.
+  if (world.time < recombOpenAt) return;
 
   const B = world.bodies;
   for (const b of B) { b.pullNear = false; b.alignNear = false; b.pullWork = 0; }
@@ -648,8 +653,13 @@ function stepRecombination(dt) {
   const nh3 = ammoniaIsAProduct() ? ammoniaCensus() : null;
   let freeN = B.reduce((n, b) => n + (b.els.length === 1 && b.els[0] === 'N' ? 1 : 0), 0);
 
+  // A fragment of a break that has only just happened sits the wait out: no
+  // pull, no turning, no capture. See fragmentHold.
+  const held = (b) => b.brokeAt != null && world.time - b.brokeAt < fragmentHold;
   for (let i = 0; i < B.length; i++) {
+    if (held(B[i])) continue;
     for (let k = i + 1; k < B.length; k++) {
+      if (held(B[k])) continue;
       const els = joinEls(B[i], B[k]);
       if (!els) continue;
       // OXYGEN GOES WHERE IT RELEASES MOST. See oxygenReservedForCarbon: a free

@@ -27,37 +27,53 @@ function formulaOf(els) {
     .join('');
 }
 
-// Shows what is in the world: the distinct species and how many of each. Two
-// fixed slots, each a "xN" count beside a formula. Slot 1 always holds its
-// space (a dash in an empty world) and slot 2 goes visibility:hidden rather
-// than display:none when there is only one species, so the pink box never
-// changes width.
+// Shows what is in the world, counted against the reaction's own equation: the
+// reactants stacked in the left column and the products in the right, a "xN"
+// count beside each formula. Every species of the equation always has its chip,
+// so the products read x0 before anything has formed. Intermediates (free
+// atoms, OH, CO, ...) are not either side and are not counted. The chips are
+// rebuilt only when the reaction changes; a count changing just rewrites its
+// text.
+let speciesCounterReaction = null;
 function updateSpeciesCounters() {
-  const slots = [
-    { count: document.getElementById('sp1Count'), formula: document.getElementById('sp1Formula') },
-    { count: document.getElementById('sp2Count'), formula: document.getElementById('sp2Formula'),
-      box:   document.getElementById('sp2Slot') },
-  ];
-  if (!slots[0].formula) return;
+  const rowR = document.getElementById('reactantCounters');
+  const rowP = document.getElementById('productCounters');
+  if (!rowR || !rowP) return;
+
+  // In the order the equation writes them: each side sorted by where its
+  // formula first appears on that side of the label's arrow.
+  const [lhs, rhs] = currentReaction().label.split('\u2192');
+  const inOrder = (list, side) => list.slice().sort((a, b) =>
+    side.indexOf(formulaOf(a)) - side.indexOf(formulaOf(b)));
+  const sides = [[rowR, inOrder(reactantSpeciesList(), lhs), 'var(--accent1)'],
+                 [rowP, inOrder(productSpeciesList(),  rhs), 'var(--text-bright)']];
+  if (speciesCounterReaction !== reaction) {
+    speciesCounterReaction = reaction;
+    for (const [row, list, colour] of sides) {
+      row.innerHTML = '';
+      for (const els of list) {
+        const chip = document.createElement('div');
+        chip.style.cssText = 'background:rgba(255,255,255,0.05);' +
+          'border-radius:6px;padding:2px 5px;text-align:center;line-height:1.2;white-space:nowrap;';
+        chip.innerHTML =
+          '<span class="sp-count" style="font-size:16px;font-weight:700;color:var(--text-dim);"></span>' +
+          '<span style="font-size:16px;font-weight:700;color:' + colour + '">' + formulaOf(els) + '</span>';
+        chip.dataset.key = speciesKey(els);
+        row.appendChild(chip);
+      }
+    }
+  }
 
   const tally = new Map();
   for (const b of world.bodies) {
-    const f = formulaOf(b.els);
-    tally.set(f, (tally.get(f) || 0) + 1);
+    const k = speciesKey(b.els);
+    tally.set(k, (tally.get(k) || 0) + 1);
   }
-  // Biggest populations first. Before bonds could break there were only ever
-  // two species and the order never mattered; now a broken world can hold four
-  // (H2, O2, H, O) with only two slots to show them in, so the two slots at
-  // least go to the two there are most of, rather than to whichever happens to
-  // sit earliest in world.bodies.
-  const rows = [...tally.entries()].sort((a, b) => b[1] - a[1]);
-
-  slots.forEach((slot, k) => {
-    const [formula, n] = rows[k] || [];
-    slot.count.textContent   = formula ? '×' + n + ' ' : '';
-    slot.formula.textContent = formula || '—';
-    if (slot.box) slot.box.style.visibility = formula ? '' : 'hidden';
-  });
+  for (const [row] of sides) {
+    for (const chip of row.children) {
+      chip.querySelector('.sp-count').textContent = '\u00d7' + (tally.get(chip.dataset.key) || 0) + '\u00a0';
+    }
+  }
 }
 
 

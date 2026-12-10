@@ -1455,6 +1455,10 @@ function breakBody(b) {
                                           + 0.5 * f.inertia * f.spin * f.spin, 0);
   breakCostPaid += Math.max(0, keBefore - keAfter) + b.vib * doseUnit();
 
+  // Stamped so recombination can hold the pieces apart for a moment: see
+  // recombOpenDelay. Without it a broken OH's O and H, still touching, were
+  // captured again in the same step they came apart.
+  for (const f of made) f.brokeAt = world.time;
   world.bodies.splice(idx, 1, ...made);
   breakCount++;
   if (breakCount === 1) syncTempButtons();   // the run is committed; see above

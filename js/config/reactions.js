@@ -29,6 +29,21 @@ const REACTANT_AMOUNT_MAX = 8;
 // the amount slider never would — an unbalanced one, on purpose. Their ceiling
 // is the most any balanced world needs: 8 units of water is 16 H2.
 const COMPOSITION_MAX = REACTANT_AMOUNT_MAX * 2;
+
+// A BREAK AND A JOIN ARE SEPARATE MOMENTS. Two places used to merge them:
+//   - Products may only form once every reactant has come apart, and that
+//     check passed in the same physics step as the last break, so its
+//     fragments could join whatever they had just hit on the very next frame
+//     (gap 0 in 5 of 9 seeded HIGH runs).
+//   - After that, an intermediate (OH, NH2) that broke left its pieces still
+//     touching, and they were captured again in the same step: a break and a
+//     rejoin on one frame, most of the breaks in a run.
+// So recombination opens `recombOpenDelay` seconds of sim time after the last
+// reactant breaks, and any fragment of a later break waits `fragmentHold`
+// seconds before it can join again. Anything over REPLAY_POST (0.35 s) keeps
+// the join out of the break's replay clip.
+let recombOpenDelay = 0.6;   // s of sim time from the last break to the first join
+let fragmentHold    = 0;     // s a fragment of a later break waits; 0 = off
 const COMPOSITION_DEFAULT = { H2: 2 * 3, O2: 1 * 3, He: 0, CH4: 0, NH3: 0, N2H4: 0 };
 const composition = { ...COMPOSITION_DEFAULT };
 
@@ -138,12 +153,12 @@ const REACTIONS = {
   // in either direction.
   //
   // ITS UNIT IS THREE MOLECULES, because that is what makes the products come
-  // out whole, and eighteen atoms is already a full world — hence `amount: 1`.
+  // out whole. Eighteen atoms a unit; the default world is two units, 36 atoms.
   hydrazine: {
     label: '3 N₂H₄  →  4 NH₃ + N₂',
     composition: { H2: 0, O2: 0, He: 0, CH4: 0, NH3: 0, N2H4: 3 },   // ONE unit
     icon: 'N2H4', recombine: true,
-    amount: 1,                  // 18 atoms a unit: one unit IS a full world
+    amount: 2,                  // 18 atoms a unit, taken twice
     bondsPerUnit: 13,           // 4 NH3 at three bonds, and one N≡N counted once
     // DIALLED IN AGAINST THE PICTURE. The tilt is on top of the global
     // `graphFieldsDelta` (-10%), so -13 here is the -23% asked for; the gain

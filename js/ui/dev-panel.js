@@ -81,6 +81,8 @@
       'AGAIN repeats it; press it mid-replay to loop</div>' +
     row('devReplayRate', 'Replay speed',    0.05, 1,   0.05, replayRate,     '#ffd84d') +
     row('devReplayZoom', 'Replay zoom',     1,    5,   0.1,  replayZoom,     '#ffd84d') +
+    row('devReplayBanner', 'REPLAY text size', 40, 240, 4, replayBannerPx, '#ffd84d') +
+    row('devReplayBlink', 'REPLAY blink',   0.5,  5,   0.1,  replayBlinkSec, '#ffd84d') +
     row('devReplayHold', 'Replay cooldown', 0,    15,  0.5,  replayCooldown, '#ffd84d') +
     row('devReplayDetail', 'Replay detail', 1,  6,   0.1,  replayDetail,   '#ffd84d') +
     row('devActivation', 'Curve appears at', 0.3, 3, 0.05, activationGuess, '#ffd84d') +
@@ -291,6 +293,8 @@
       '<span>Atoms recombine as water</span>' +
     '</label>' +
     '<div id="devRecombNote" style="opacity:0.45;font-size:10px;margin-left:21px;"></div>' +
+    row('devRecombDelay', 'Opens after last break', 0, 2, 0.05, recombOpenDelay, '#4dff9f') +
+    row('devFragHold', 'Broken pieces wait', 0, 2, 0.05, fragmentHold, '#4dff9f') +
     row('devRecombPull', 'Pull',  0, 2000, 20,  recombPull,  '#4dff9f') +
     row('devJoinForm',  'Snap glides in', 0, 0.6, 0.01, joinFormSec, '#4dff9f') +
     row('devRecombAlign','Turns to fit',  0, 60,  1,    recombAlign, '#4dff9f') +
@@ -462,6 +466,8 @@
   bind('devGraphSmooth', v => graphSmooth = v, false,
        v => v > 0 ? Math.round(v * 100) + '%' : 'raw steps');
   bind('devRecombPull', v => recombPull  = v, false, v => Math.round(v) + ' px/s²');
+  bind('devRecombDelay', v => recombOpenDelay = v, false, v => v.toFixed(2) + ' s');
+  bind('devFragHold', v => fragmentHold = v, false, v => v > 0 ? v.toFixed(2) + ' s' : 'off');
   bind('devRecombRange', v => recombRange = v, false, v => v.toFixed(1) + '× natural');
   const replayCb = panel.querySelector('#devReplay');
   replayCb.checked = replayOn;
@@ -478,6 +484,8 @@
   bind('devReplayRate', v => replayRate = v, false,
        v => Math.round(v * 100) + '% speed');
   bind('devReplayZoom', v => replayZoom = v, false, v => v.toFixed(1) + '\u00d7');
+  bind('devReplayBanner', v => replayBannerPx = v, false, v => Math.round(v) + ' px');
+  bind('devReplayBlink', v => replayBlinkSec = v, false, v => v.toFixed(1) + ' s per blink');
   bind('devReplayHold', v => replayCooldown = v, false,
        v => v > 0 ? v.toFixed(1) + ' s' : 'every moment');
   bind('devReplayDetail', v => replayDetail = v, false,
@@ -526,6 +534,7 @@
   const recNote = panel.querySelector('#devRecombNote');
   const syncRecNote = () => {
     recNote.textContent = !recombineOn ? 'Atoms stay apart once broken'
+      : recombLatched && world.time < recombOpenAt ? 'Every molecule apart; opening shortly'
       : recombLatched ? 'Open — H + O make OH, OH + H make water'
       : 'Waiting for every original molecule to come apart';
   };

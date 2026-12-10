@@ -6300,6 +6300,59 @@ untouched N2H4 at 0.75. A molecule that IS a reactant or product species now
 returns that side outright; the bond count is only for intermediates. Checked:
 every reactant atom at 0 in all three reactions, every finished product at 1.
 
+**Amount slider removed; counters show both sides of the equation.** The
+Reactions toolbar no longer has the Amount slider. Each reaction's `amount` in
+`js/config/reactions.js` is now the only setting (water x3, methane x3,
+hydrazine x2; hydrazine was x1, 18 atoms, and is now 36). Its space went to the
+counters, now 16px chips in two columns: the reactants stacked on the left, the
+products stacked on the right, each in the order the equation writes them.
+Every species in the equation always has its chip, so the products read x0 from
+the start, and the reactants reach x0 when they are used up. Intermediates
+(free atoms, OH, CO) are not counted. Seeded bar audit after the change: water
+and methane identical; hydrazine's kJ doubled, as expected for twice the
+molecules, with line F/M at before and after unchanged and drift 0.
+
+**Breaks and joins are separate moments.** Three changes.
+
+1. *The last reactant break gets its own moment.* Recombination opened in the
+same physics step as the last break, so those fragments could join whatever
+they had just hit on the next frame. Seeded HIGH runs, 3 seeds x 3 reactions:
+the gap from the last reactant break to the first join was 0 in 5 of 9 runs.
+Now recombination opens `recombOpenDelay` (0.6 s of sim time, dev slider
+"Opens after last break") after the last break, with no pull or turning while
+it waits. Gap measured 0.60-0.78 s in all 9. Over REPLAY_POST (0.35 s), so the
+first join is never in the last break's replay clip. Time to 75% products is
+unchanged within the run-to-run spread (water 7-8 s vs 6-9 s, methane 7-13 vs
+5-11, hydrazine 8-16 vs 7-14). Seeded bar audit: drift 0, line values at
+before/after unchanged; only the "mid" samples moved, as they now often land on
+the p = 0.5 hold.
+
+2. *Replay clips never mix a break with a join.* A clip used to grow to hold
+any membership change within REPLAY_RUN (1.2 s). Now each change is classed
+(the atom's body got bigger: join; otherwise: break) and only the same kind
+extends a clip. A change of the other kind ends the clip on the frame before
+it and is caught as the next clip once that one has played, without the
+cooldown, which now only spaces out clips of the same kind. Seeded runs show
+alternating clips (b j b j ...).
+
+3. *Shipped OFF: holding the pieces of later breaks* (`fragmentHold`, dev
+slider "Broken pieces wait"). After recombination opens, an intermediate (OH,
+NH2) that breaks leaves its pieces touching, and they were recaptured in the
+same step: a break and a rejoin on one frame, which in hydrazine was most of
+its 75-150 later breaks. Holding the pieces apart for 0.3-0.6 s removes that,
+but those instant rejoins were doing much of the endgame. Measured at 0.6 s,
+4 seeds at HIGH: water often stops one water short at 90 s (0.88-0.96, was 1.00
+by 14-25 s), and hydrazine's 75% products takes 15-57 s instead of 7-14 s. The
+replay already separates these by (2); this is left for a decision.
+
+**"REPLAY" over the scene while a clip plays.** Large outlined Lexend (700,
+120 px, stroke only, in the theme's `--accent1` with a matching glow) across
+the top fifth of the scene band, fading between 25% and 100% opacity once
+every 2 s. Drawn on the canvas after the camera is undone (`drawReplayBanner`
+in renderer.js), so the close-up's zoom does not scale it, and the followed
+atom in the middle of the band stays clear. Stroke only, so atoms behind it
+still show. Dev sliders: "REPLAY text size", "REPLAY blink".
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was
