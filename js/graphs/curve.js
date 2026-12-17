@@ -174,21 +174,11 @@ function reactionMotionStart() {
 
 // A REACTION MAY ADD A TILT OF ITS OWN, on top of the two dials.
 //
-// This exists for hydrazine and the reason is worth stating plainly, because it
-// is a drawn exaggeration and those have to be declared. Its drop is honest and
-// small: 452 kJ/mol against a hump of 5,181, because a rearrangement has to
-// break every bond it owns to gain a little, where a combustion breaks a few to
-// gain a lot. Measured as a share of the panel that is 3.8% against water's
-// 15.3% — four pixels, which is not a reading.
-//
-// The share is also SCALE-INVARIANT: raising the amount scales the drop and the
-// hump together and the fitted axis cancels both, so there is no honest spawn
-// that makes it bigger. Only the drawing can.
-//
-// So hydrazine is drawn with its product end pushed down by 5% of the panel,
-// which takes the drop to about 9% — plainly visible, and still plainly less
-// than water's 15%, so the ORDERING survives. The bars, the percentages and
-// every number in the audit are untouched; this moves pixels on one line.
+// It is a drawn exaggeration, and those have to be declared. Water and methane
+// carry some (their lines drop about 1.6x and 1.3x their real share of the
+// hump). Hydrazine used to carry the most, -0.23, which drew its small drop at
+// about 16x its real share and made the mildest reaction look the strongest;
+// it now draws its real 95.4 kJ/mol. See `fieldsDrop` in config/reactions.js.
 // THE DIFFERENCE IS MOVED AT THE PRODUCT END, NOT AS A TILT OF THE WHOLE LINE.
 //
 // It used to ramp from the first point, `p * delta`, which moves the PEAK by

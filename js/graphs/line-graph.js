@@ -96,6 +96,18 @@ function heldMotionKJ() {
   return needKJ * HELD_TOP * rel;
 }
 
+// WHERE THE MOTION LINE SITS at progress p, as a share of the graph's band:
+// the same arithmetic and the same spline drawEnergyGraph lays down, so the
+// world's speed (updateMotionSpeedScale) and the audit read the line itself.
+function motionLineShare(p) {
+  const top = graphAxisTopKJ();
+  const held = belowStartTemp() ? heldMotionKJ() - motionDrawnKJ(0) : 0;
+  const mAt = q => (motionDrawnKJ(q) + held) / top
+                 + reactionMotionStart() - fieldsDropOffset(q);
+  const pts = [-1, 0, 0.5, 1, 2].map(x => ({ x, y: mAt(Math.max(0, Math.min(1, x))) }));
+  return splineYAt(pts, p);
+}
+
 // WHERE THE TWO LINES START, as shares of the graph's band — the same
 // arithmetic drawEnergyGraph does at p = 0, offsets and all. The bars take the
 // motion number's starting point from this; see barMotionKJ.

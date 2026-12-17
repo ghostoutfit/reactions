@@ -143,10 +143,8 @@ window.runBarAudit = function (seconds = 120) {
     const top = graphAxisTopKJ();
     const held = belowStartTemp() ? heldMotionKJ() - motionDrawnKJ(0) : 0;
     const fAt = q => fieldsDrawnKJ(q) / top + fieldsDrawOffset(q);
-    const mAt = q => (motionDrawnKJ(q) + held) / top
-                   + reactionMotionStart() - fieldsDropOffset(q);
     const pts = fn => [-1, 0, 0.5, 1, 2].map(x => ({ x, y: fn(Math.max(0, Math.min(1, x))) }));
-    return { f: splineYAt(pts(fAt), p), m: splineYAt(pts(mAt), p) };
+    return { f: splineYAt(pts(fAt), p), m: motionLineShare(p) };
   };
   const rows = [];
   for (const r of Object.keys(REACTIONS)) {

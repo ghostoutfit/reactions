@@ -263,6 +263,7 @@
     row('devColFull','Full pink at',    0.3, 1.2, 0.05, colourFull,   '#ffc24a') +
     row('devVibGlow','Heat glow',       0,   1, 0.05, VIB_GLOW,     '#ffc24a') +
     row('devBreakSlow','Fragments slow to', 0.2, 1.2, 0.05, breakSlow,  '#ffc24a') +
+    row('devMotionSlow','Speed follows graph', 0, 1, 0.05, motionSlowDepth, '#ffc24a') +
     row('devBreakK', 'Fragment kick',   0,   1, 0.02, breakKick,    '#ffc24a') +
     '<label style="display:flex;align-items:center;gap:7px;margin:9px 0 2px;cursor:pointer;">' +
       '<input type="checkbox" id="devExactBreak" style="margin:0">' +
@@ -549,6 +550,7 @@
   bind('devBreakSlow', v => breakSlow = v, false,
        v => v.toFixed(2) + '\u00d7 (' + (v * Math.SQRT2).toFixed(2) + '\u00d7 parent)');
   bind('devBreakK', v => breakKick     = v, false, v => v.toFixed(2) + '\u00d7');
+  bind('devMotionSlow', v => motionSlowDepth = v, false, v => Math.round(v * 100) + '%');
   bind('devNucleus', v => nucleusDiameter = v, false, v => v + ' px');
   bind('devSphereA', v => sphereOpacity = v, false, v => v.toFixed(2));
   bind('devSphereD', v => sphereDepth   = v, false, v => v.toFixed(2));

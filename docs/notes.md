@@ -6374,6 +6374,48 @@ settles, and rescaling then nudges the molecules by timing.
 3. *The REPLAY banner is plain filled Lexend 700*, no outline, glow or letter
 spacing. At the top of its blink it now covers atoms behind it.
 
+**Hydrazine is now N2H4 -> N2 + 2 H2**, the full decomposition, on request; it
+was 3 N2H4 -> 4 NH3 + N2. One N2H4 is a unit and `amount` went 2 -> 6, so the
+world still holds six molecules. Products `NN`, `HH`; steps the same two, so
+no NH intermediates form and the ammonia-shortage rules in recombination.js
+(gated on NH3 being a product) are dormant. Bonds per unit 3 (N≡N counted
+once, as before, plus two H–H). Seeded runs: all six N2H4 end as 6 N2 + 12 H2;
+75% products at 18 s at MED, 11 s at HIGH (all of them at 47 s and 20 s).
+Bar audit: only the "after" rows moved: fields 10,334 -> 10,722 (the smaller
+release this route has), line F after 0.06 -> 0.10; drift 0. The drawn
+`fieldsDrop` exaggeration was left as tuned and still shows a clear drop.
+
+**The world slows with the graph's motion line** (`updateMotionSpeedScale`,
+physics.js; `motionSlowDepth`, config/reactions.js; dev slider "Speed follows
+graph"). Measured before: hydrazine at MED ran at 2.0x its starting speed at
+the bottom of the dip, where the line implied 0.32x. Free atoms are lighter so
+their nominal speed is higher, and `stepSpeedPreferences` walked every
+fragment's target back up to that nominal within ~3 s, undoing `breakSlow`.
+Now every band target is scaled by: the speed the line implies,
+sqrt(line(p) / line(0)), taken `motionSlowDepth` (0.5, "split the difference")
+of the way from 1, times the reactants' nominal over the current world's
+nominal (cancels the light-atom effect). Visual only: a collision's dose
+divides the scale back out, as with `displayBoost`. Measured, average atom
+speed over normal reactant speed, start / dip / end: hydrazine MED 0.91 1.44
+1.47 -> 0.89 0.49 1.03; hydrogen HIGH 0.86 0.54 0.61 -> 0.89 0.37 0.88;
+methane HIGH 0.97 0.74 0.84 -> 0.94 0.41 0.95. The dip lands below the 0.66x
+asked for because `breakSlow` still stacks on top. Cost: slower atoms meet
+less often, so the last products can take longer (some runs 78-88 s to the
+last product, against 25-50 s); time to 75% is about the same.
+
+**Hydrazine's line draws its real drop.** Gas-phase N2H4 -> N2 + 2 H2 is
+-95.4 kJ/mol; the bond table gives 86. Checked against the bars, the line's
+drop over its hump was 0.83 as shipped (bars 0.050, real 0.055): about 16x,
+from the -0.23 `fieldsDrop` tuned for the ammonia route. At `fieldsDrop` 0
+every line draws exactly its bars' kJ (hydrogen 485, methane 808, hydrazine
+86); hydrazine now carries -0.005 to show the real 95.4. Water and methane
+still carry their exaggerations (about 1.6x and 1.3x). Bar audit: hydrazine
+line F after 0.10 -> 0.32.
+
+**Hydrazine starts with four molecules** (`amount` 6 -> 4), on request.
+Seeded, all four end as 4 N2 + 8 H2: 75% at 14-23 s at MED and 7-15 s at
+HIGH; all of them at 34-71 s and 13-44 s.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

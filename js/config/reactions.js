@@ -42,6 +42,16 @@ const COMPOSITION_MAX = REACTANT_AMOUNT_MAX * 2;
 // reactant breaks, and any fragment of a later break waits `fragmentHold`
 // seconds before it can join again. Anything over REPLAY_POST (0.35 s) keeps
 // the join out of the break's replay clip.
+// THE WORLD SLOWS WITH THE GRAPH'S MOTION LINE. Every body's target speed is
+// scaled so the average atom moves at the speed the motion line implies at the
+// reaction's current progress (energy goes as speed squared, so speed goes as
+// the square root of the line's height over its start), taken only this share
+// of the way. 0 = speeds ignore the graph; 1 = the full implied change, which
+// at the dip of the curve is about a third of the starting speed. 0.5 splits
+// the difference: 0.32x predicted is 0.66x seen. Visual only; collisions still
+// break bonds as if unscaled. See updateMotionSpeedScale in physics.js.
+let motionSlowDepth = 0.5;
+
 let recombOpenDelay = 0.6;   // s of sim time from the last break to the first join
 let fragmentHold    = 0;     // s a fragment of a later break waits; 0 = off
 const COMPOSITION_DEFAULT = { H2: 2 * 3, O2: 1 * 3, He: 0, CH4: 0, NH3: 0, N2H4: 0 };
@@ -132,46 +142,40 @@ const REACTIONS = {
   // they hold. So this is the reaction that goes at MEDIUM, where the other two
   // need HIGH, and `activation` is the one number that says so.
   //
-  // 3 N2H4 -> 4 NH3 + N2, WHICH IS THE REACTION A THRUSTER ACTUALLY RUNS. The
-  // first stage of the catalysed decomposition stops at ammonia; how much of
-  // that ammonia then dissociates is a second, hotter step. Modelling the full
-  // dissociation instead (N2H4 -> N2 + 2 H2) was arithmetically fine and told
-  // the wrong story on the graph:
-  //
-  //   N–H count is CONSERVED here — twelve on each side — so the whole of this
-  //   reaction is three N–N at 163 traded for one N≡N at 941. That is 452 per
-  //   unit, or 151 per mole of N2H4, against a real GAS-PHASE 157: a 4% error,
-  //   the same quality as water's 0.5% and combustion's 0.7%.
-  //
-  // The full-dissociation route gave only 86 per mole, a drop of 2% of the
-  // panel — about two pixels, invisible beside water's 15%. The reaction was
-  // not wrong, it was the wrong reaction to be drawing.
+  // N2H4 -> N2 + 2 H2, THE FULL DECOMPOSITION. It used to be 3 N2H4 ->
+  // 4 NH3 + N2, the first stage a thruster runs, chosen because it releases
+  // more: 151 per mole of N2H4 (real gas phase 157) against this one's 86, a
+  // fields drop of about 2% of the panel. Changed to the full decomposition on
+  // request: one molecule in, nitrogen and hydrogen out, is the simpler story.
+  // The graph draws its real, small drop; see `fieldsDrop` below.
   //
   // WATCH THE PHASE on any figure quoted for this. The commonly cited 112
-  // kJ/mol is for LIQUID hydrazine; every molecule in this sim is a gas, and
-  // the gas-phase value is 157. Getting those two confused is worth a 40% error
-  // in either direction.
+  // kJ/mol for the ammonia route is for LIQUID hydrazine; every molecule in
+  // this sim is a gas.
   //
-  // ITS UNIT IS THREE MOLECULES, because that is what makes the products come
-  // out whole. Eighteen atoms a unit; the default world is two units, 36 atoms.
+  // ITS UNIT IS ONE MOLECULE. Six atoms a unit; the default world is four
+  // units (24 atoms), cut from six on request.
   hydrazine: {
-    label: '3 N₂H₄  →  4 NH₃ + N₂',
-    composition: { H2: 0, O2: 0, He: 0, CH4: 0, NH3: 0, N2H4: 3 },   // ONE unit
+    label: 'N₂H₄  →  N₂ + 2 H₂',
+    composition: { H2: 0, O2: 0, He: 0, CH4: 0, NH3: 0, N2H4: 1 },   // ONE unit
     icon: 'N2H4', recombine: true,
-    amount: 2,                  // 18 atoms a unit, taken twice
-    bondsPerUnit: 13,           // 4 NH3 at three bonds, and one N≡N counted once
-    // DIALLED IN AGAINST THE PICTURE. The tilt is on top of the global
-    // `graphFieldsDelta` (-10%), so -13 here is the -23% asked for; the gain
-    // is its own because 4.0 puts this curve's peak through the ceiling; and
-    // the heat show halves the rise from MED, which is where this reaction
-    // starts, to HIGH.
-    fieldsDrop: -0.23,          // DRAWN exaggeration — see fieldsDrawOffset
+    amount: 4,                  // 6 atoms a unit, four molecules
+    bondsPerUnit: 3,            // one N≡N counted once, and two H–H
+    // THE DROP IS THE REAL ONE. Gas-phase N2H4 -> N2 + 2 H2 releases 95.4
+    // kJ/mol (the heat of formation of gaseous hydrazine). The bond table gives
+    // 86, which is what the line draws with no offset at all (4.9% of the
+    // graph); -0.005 adds the last 0.5% so the line shows the real 95.4. It was
+    // -0.23, an exaggeration tuned for the ammonia route, which drew this
+    // reaction's drop at about 16x its real share of the hump. The gain is its
+    // own because 4.0 puts this curve's peak through the ceiling; the heat show
+    // halves the rise from MED, where this reaction starts, to HIGH.
+    fieldsDrop: -0.005,         // see fieldsDrawOffset
     curveGain: 2.3,
     keHeatShow: 0.5,
     motionStartAt: { med: 0.05, high: 0 },   // LOW takes the default
     fieldsStart: 0.06,          // the fields line's placement; others take graphFieldsStart
-    products: ['HHHN', 'NN'],
-    steps: ['HN', 'HHN', 'HHHN', 'NN'],
+    products: ['NN', 'HH'],
+    steps: ['NN', 'HH'],
     // CATALYSED, and under a FIFTH of what the other two need. Against the 3.0
     // water and combustion want, that is the catalyst — in the one number that
     // means activation energy and nothing else.

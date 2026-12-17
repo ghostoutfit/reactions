@@ -40,9 +40,46 @@ const SAG_TAU = 0.8;    // seconds for the slowdown to fade
 
 // The speed the band should hold this body at right now.
 function bandTarget(b) {
-  return b.sag > 1e-4
-    ? b.vTarget * Math.sqrt(Math.max(0.05, 1 - vibDrag * b.sag))
-    : b.vTarget;
+  const v = b.vTarget * motionSpeedScale;
+  return b.sag > 1e-4 ? v * Math.sqrt(Math.max(0.05, 1 - vibDrag * b.sag)) : v;
+}
+
+// ─── THE WORLD SLOWS WITH THE GRAPH ──────────────────────────────────────────
+// The motion line falls into a deep dip as the reactants come apart and rises
+// past its start as products form. The atoms did not follow it. Measured on
+// hydrazine at MED, the line implied 0.32x the starting speed at the dip and
+// the atoms were running at 2.0x: free atoms are lighter, so their nominal
+// speed is higher (`speciesSpeed`), and `stepSpeedPreferences` walks every
+// fragment's target back up to that nominal within a few seconds, undoing
+// `breakSlow`. The world sped up exactly when the graph said it slowed.
+//
+// So every band target is scaled by one number, worked out each frame:
+//   - the speed the line implies, sqrt(line now / line at the start), taken
+//     `motionSlowDepth` of the way from 1 (config/reactions.js);
+//   - times the reactants' nominal speed over the nominal of what is in the
+//     world now, which cancels the light-atoms-run-fast effect, so the average
+//     atom lands on that speed rather than above it.
+// Visual only: a collision's dose divides the scale back out, as it does
+// `displayBoost`, so bonds break exactly as they would unscaled. What it costs
+// is time: slower atoms meet less often, so the run is longer near the dip.
+let motionSpeedScale = 1;
+
+function atomMeanNominal(bodyEls) {
+  let n = 0, v = 0;
+  for (const [els, count] of bodyEls) { n += els.length * count; v += els.length * count * speciesSpeed(els); }
+  return n ? v / n : 0;
+}
+function updateMotionSpeedScale() {
+  if (!reactionsOn() || motionSlowDepth <= 0 || !reactionCanStart()) { motionSpeedScale = 1; return; }
+  const m0 = motionLineShare(0);
+  if (!(m0 > 1e-6)) { motionSpeedScale = 1; return; }
+  const ratio = Math.max(0, motionLineShare(progressNow) / m0);
+  const want = 1 + motionSlowDepth * (Math.sqrt(ratio) - 1);
+  const comp = currentReaction().composition;
+  const start = atomMeanNominal(Object.keys(comp).filter(k => comp[k] > 0 && SPECIES[k])
+                                 .map(k => [SPECIES[k].els, comp[k]]));
+  const now = atomMeanNominal(world.bodies.map(b => [b.els, 1]));
+  motionSpeedScale = now > 0 && start > 0 ? want * start / now : want;
 }
 
 // Rotate towards an absolute angle by at most `max` radians, the short way round.
@@ -108,6 +145,7 @@ function stepAlign(b, dt) {
 
 function stepWorld(dt) {
   updateReactantEase();        // see breakEaseMax — one scan, not one per hit
+  updateMotionSpeedScale();    // the world slows and speeds with the graph's line
   stepSpeedPreferences(dt);    // see speedWander — a distribution, not one speed
   dedriftWorld(dt);            // see driftDamp — a gas, not a shoal
   // Move, spin, wrap
@@ -424,8 +462,8 @@ function collidePair(A, B) {
       // Light the bond up for a moment. jImp / (mass x nominal speed) is near 1
       // for a square hit at the speed this species normally travels, so a hard
       // collision flares and a graze barely registers.
-      A.flare = Math.min(1, A.flare + jImp / (A.mass * Math.max(1, A.vTarget)));
-      B.flare = Math.min(1, B.flare + jImp / (B.mass * Math.max(1, B.vTarget)));
+      A.flare = Math.min(1, A.flare + jImp / (A.mass * Math.max(1, bandTarget(A))));
+      B.flare = Math.min(1, B.flare + jImp / (B.mass * Math.max(1, bandTarget(B))));
 
       // Exactly the energy the restitution above took out of the motion,
       // shared between the bonds that can hold it. 1/invMassSum is the
@@ -441,8 +479,11 @@ function collidePair(A, B) {
         // out here. Exact when the pair are boosted alike, since then the
         // closing speed is boosted by exactly that much; the geometric mean in
         // between, which is the right shape and the honest approximation.
+        // `motionSpeedScale` comes back out the same way, and exactly: it
+        // scales every body alike. See updateMotionSpeedScale.
         const taken = conv * 0.5 * (1 / invMassSum) * vn * vn
-                    / (displayBoost(A) * displayBoost(B));
+                    / (displayBoost(A) * displayBoost(B))
+                    / (motionSpeedScale * motionSpeedScale);
         queueIfBroken(A, taken / storers);
         queueIfBroken(B, taken / storers);
       }
