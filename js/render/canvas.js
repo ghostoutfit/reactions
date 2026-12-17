@@ -74,82 +74,8 @@ let fieldLoad = null;   // Float32Array, the same sum weighted by each bond's en
 let fieldPix = null;    // Uint8ClampedArray behind fieldImg
 let fieldImg = null;
 
-// ── Quality tiers ─────────────────────────────────────────────────────────────
-// Each tier sets both how much is drawn per atom and the frame rate it is drawn
-// at. 60 fps is plenty for this sim; the light tier settles for 30 so a weak
-// machine spends its budget on a steady picture rather than a stuttering one.
-const TIER_FPS = { 'hi-res': 60, 'detailed': 60, 'simple': 30 };
-
-let _quality = 'hi-res';            // 'hi-res' | 'detailed' | 'simple'
-let frameBudgetMs = 1000 / 60;      // minimum wall time between drawn frames
-
-function _applyQuality(level) {
-  _quality = level;
-  frameBudgetMs = 1000 / (TIER_FPS[level] || 60);
-  const el = document.getElementById('qualitySelect');
-  if (el) el.value = level;
-}
-
-// ── Renderer benchmark ──────────────────────────────────────────────────────
-// Prices what the sim actually draws — the shells view: a band per occupied
-// shell, the inner electrons, the valence dots and a packed nucleus per atom.
-// One pass is the heaviest world the sliders can make: 6 H2 + 6 O2, which is
-// 6x2 + 6x12 = 84 valence electrons. Pricing it as all-O2 would be 144 and
-// would talk a capable machine down a tier for no reason. getImageData() at the
-// end forces a GPU sync so the timing is real.
-//
-// It used to price the trails view, which was then the dominant cost. Measured
-// on the same synthetic world on one machine, the shells stack costs 1.31x what
-// the trails pass did (1.70 ms against 1.30), and the thresholds below were
-// multiplied by that so the same machine lands in the same tier as before.
-const BENCH_WORLD = [['H', 'H'], ['O', 'O']];   // 6 of each, as the sliders cap it
-
-function _runPerfBenchmark() {
-  const oc = document.createElement('canvas');
-  oc.width = 640; oc.height = 420;
-  const dc = oc.getContext('2d');
-  const saved = _quality;
-  _quality = 'hi-res';                 // always price the heaviest tier
-
-  // Synthetic bodies laid out across the offscreen canvas
-  const bodies = Array.from({ length: 12 }, (_, i) => {
-    const b = withElectrons(makeBody(BENCH_WORLD[i % 2], 0, 0, 0, 0, 0, 1));
-    b.x = 60 + (i % 4) * 150; b.y = 70 + Math.floor(i / 4) * 130;
-    b.angle = i * 0.7;
-    return b;
-  });
-  // The same order drawWorld uses, so the cost is the cost of a real frame.
-  const pass = () => {
-    for (const b of bodies) for (const p of bodyAtoms(b)) drawAtomShells(dc, p);
-    for (const b of bodies) for (const p of bodyAtoms(b)) drawInnerElectrons(dc, p);
-    for (const b of bodies) drawElectronsAsDots(b, dc);
-    for (const b of bodies) for (const p of bodyAtoms(b))
-      drawNucleons(dc, p.x, p.y, p.el, 0, WORLD_NUCLEON_R);
-  };
-
-  pass();                              // warm-up: settle JIT, GPU init, glow cache
-  dc.getImageData(0, 0, 1, 1);
-  const t0 = performance.now();
-  for (let r = 0; r < 3; r++) pass();
-  dc.getImageData(0, 0, 1, 1);         // force GPU flush so timing is real
-  const ms = (performance.now() - t0) / 3;
-
-  _quality = saved;
-  return ms;
-}
-
-// Calibrated against measured draw cost at a full 6+6 world on a 2024 laptop,
-// then carried across from the trails benchmark by the 1.31x above: hi-res
-// ~1.7 ms. The thresholds sit well clear of that so an ordinary machine gets
-// hi-res and only a genuinely slow one steps down; drawing is not the only
-// thing a 16.7 ms frame must do.
-const TIER_THRESHOLD_MS = { 'hi-res': 7.9, 'detailed': 18.3 };
-
-function pickTier(ms) {
-  if (ms < TIER_THRESHOLD_MS['hi-res'])   return 'hi-res';
-  if (ms < TIER_THRESHOLD_MS['detailed']) return 'detailed';
-  return 'simple';
-}
+// The quality tiers, the start-up checks and the adaptive controller are in
+// js/render/quality.js.
 
 function resize() {
   canvas.width   = window.innerWidth;

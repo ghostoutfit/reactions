@@ -2,27 +2,33 @@
 // Calibration lives on `window`, not in the UI: run it from the browser console
 // on demand. Each one prints the measured values next to the constants they are
 // compared against, so a discrepancy is obvious at a glance.
-//   runPerfTest()      what a worst-case frame costs, vs the tier thresholds
+//   runPerfTest()      both start-up checks (glow, draw), vs their thresholds
+//   perfReport()       the adaptive tier's state (js/render/quality.js)
 //   speedHistogram()   the speed distribution per species, vs SPEED_SIGMA
 //   energySplit()      motion vs rotation, and what the speed band cost
 //   fieldTest()        the field heatmap's draw cost, per quality tier
 
-// Console diagnostic: `runPerfTest()` re-measures and prints the numbers next to
-// the constants they are compared against, without changing the current tier.
+// Console diagnostic: `runPerfTest()` re-runs both start-up checks and prints
+// them next to their thresholds, without changing the current tier. This is
+// the number to collect from a real Chromebook.
 window.runPerfTest = function (samples = 5) {
-  const runs = Array.from({ length: samples }, () => _runPerfBenchmark());
-  const median = runs.slice().sort((a, b) => a - b)[Math.floor(samples / 2)];
+  const glow = Array.from({ length: samples }, () => _runGlowBenchmark());
+  const draw = Array.from({ length: samples }, () => _runDrawBenchmark());
+  const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const g = med(glow), d = med(draw);
+  const gt = tierFor(g, GLOW_THRESHOLD_MS), dt = tierFor(d, DRAW_THRESHOLD_MS);
+  const th = t => `hi-res < ${t['hi-res']}, detailed < ${t.detailed}, simple < ${t.simple}, else low`;
   console.table([
-    { metric: 'worst-case frame draw', value: +median.toFixed(2), unit: 'ms',
-      note: '6 H2 + 6 O2 = 84 valence electrons, shells view' },
-    { metric: 'hi-res threshold',   value: TIER_THRESHOLD_MS['hi-res'],   unit: 'ms', note: 'below this -> hi-res' },
-    { metric: 'detailed threshold', value: TIER_THRESHOLD_MS['detailed'], unit: 'ms', note: 'below this -> detailed' },
-    { metric: 'frame budget @60fps', value: +(1000 / 60).toFixed(2), unit: 'ms', note: 'one whole frame' },
-    { metric: 'would pick',   value: pickTier(median), unit: '', note: TIER_FPS[pickTier(median)] + ' fps' },
-    { metric: 'current tier', value: _quality, unit: '', note: TIER_FPS[_quality] + ' fps' },
+    { check: 'glow (graphics chip)', ms: +g.toFixed(2), tier: gt, thresholds: th(GLOW_THRESHOLD_MS) },
+    { check: 'draw (this sim, Hi-res)', ms: +d.toFixed(2), tier: dt, thresholds: th(DRAW_THRESHOLD_MS) },
+    { check: 'would pick (the worse)', ms: '', tier: worseTier(gt, dt), thresholds: '' },
+    { check: 'at start-up', ms: '', tier: worseTier(benchScores.glowTier, benchScores.drawTier),
+      thresholds: `glow ${benchScores.glowMs.toFixed(1)} ms, draw ${benchScores.drawMs.toFixed(1)} ms` },
+    { check: 'now (adaptive)', ms: '', tier: _quality, thresholds: 'ceiling ' + _qualityCeiling },
   ]);
-  console.log('runs (ms):', runs.map(r => +r.toFixed(2)).join(', '));
-  return { median: +median.toFixed(2), wouldPick: pickTier(median), current: _quality };
+  console.log('glow runs (ms):', glow.map(r => +r.toFixed(2)).join(', '),
+              '| draw runs (ms):', draw.map(r => +r.toFixed(2)).join(', '));
+  return { glowMs: +g.toFixed(2), drawMs: +d.toFixed(2), wouldPick: worseTier(gt, dt), current: _quality };
 };
 
 // Console diagnostic: how the world's energy is split between moving and

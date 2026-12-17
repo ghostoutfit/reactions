@@ -43,7 +43,7 @@ function drawGraphFrame(title) {
   graphCtx.restore();
 
   graphCtx.save();
-  graphCtx.shadowBlur = LIGHT ? 0 : 6;
+  graphCtx.shadowBlur = glowPx(6);
   graphCtx.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : 'rgba(0,200,255,0.5)';
   graphCtx.strokeStyle = axisCol;
   graphCtx.lineWidth = 1;
@@ -304,7 +304,7 @@ function drawEnergyGraph() {
     clipToBand();
     if (dash) graphCtx.setLineDash(dash);
     graphCtx.globalAlpha = alpha;
-    graphCtx.shadowBlur = LIGHT ? 0 : blur;
+    graphCtx.shadowBlur = glowPx(blur);
     graphCtx.shadowColor = glow;
     graphCtx.strokeStyle = col;
     graphCtx.lineWidth = lw;
@@ -418,7 +418,7 @@ function drawEnergyGraph() {
   graphCtx.setLineDash([4, 4]);
   graphCtx.strokeStyle = LIGHT ? 'rgba(0,0,0,0.65)' : 'rgba(210,240,255,0.75)';
   graphCtx.lineWidth = 1.5;
-  graphCtx.shadowBlur = LIGHT ? 0 : 8;
+  graphCtx.shadowBlur = glowPx(8);
   graphCtx.shadowColor = 'rgba(160,220,255,0.7)';
   graphCtx.beginPath(); graphCtx.moveTo(mx, TOP); graphCtx.lineTo(mx, AXIS);
   graphCtx.stroke();
@@ -444,7 +444,7 @@ function drawEnergyGraph() {
     [splineYAt(motionPts, mx), motionCol, motionGlow]]) {
     graphCtx.save();
     clipToBand();
-    graphCtx.shadowBlur = LIGHT ? 0 : 10;
+    graphCtx.shadowBlur = glowPx(10);
     graphCtx.shadowColor = glow;
     graphCtx.fillStyle = col;
     graphCtx.beginPath(); graphCtx.arc(mx, y, 3.6, 0, Math.PI * 2); graphCtx.fill();

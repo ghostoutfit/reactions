@@ -265,7 +265,8 @@ document.getElementById('showFields').addEventListener('change', function () {
 });
 
 document.getElementById('qualitySelect').addEventListener('change', function () {
-  _applyQuality(this.value);
+  setQualityByHand(this.value);
+  logAction('Quality ' + this.value);
 });
 
 document.querySelectorAll('.temp-btn').forEach(btn => {

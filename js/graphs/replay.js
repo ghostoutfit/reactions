@@ -270,6 +270,9 @@ function stopReplay() {
 function toggleReel() {
   if (replay.reel) { stopReplay(); return; }
   if (!replay.clips.length) return;
+  // And the other way round from storyEnter: starting the reel hands the time
+  // slider back to live, or the clip would play hidden behind the scrub view.
+  if (story.scrub) storyLive();
   replay.reel = true;
   replay.loop = false;
   replay.reelAt = 0;

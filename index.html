@@ -36,6 +36,7 @@
         <option value="hi-res">Hi-res</option>
         <option value="detailed">Detailed</option>
         <option value="simple">Simple</option>
+        <option value="low">Low</option>
       </select>
       <button class="theme-btn" id="themeLight" title="Light mode" aria-pressed="false"></button>
       <a id="bugReportBtn" title="Report a bug" style="cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;"><span class="slider-icon" style="background:white;border-radius:50%;padding:2px;filter:drop-shadow(0 0 5px rgba(255,50,50,0.95)) drop-shadow(0 0 14px rgba(255,30,30,0.7)) drop-shadow(0 0 28px rgba(220,0,0,0.45));">🐞</span></a>
@@ -293,7 +294,7 @@
 </div>
 
 <!-- Bug report modal -->
-<div id="bugModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(2,1,12,0.85);backdrop-filter:blur(6px);align-items:center;justify-content:center;">
+<div id="bugModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(2,1,12,0.92);align-items:center;justify-content:center;">
   <div style="position:relative;width:660px;max-width:94vw;height:88vh;background:#05040f;border:1px solid rgba(26,110,255,0.35);border-radius:14px;box-shadow:0 0 0 1px rgba(26,110,255,0.1),0 8px 60px rgba(0,0,0,0.8),0 0 40px rgba(26,110,255,0.12);display:flex;flex-direction:column;overflow:hidden;">
     <button onclick="closeBugModal()" style="position:absolute;top:10px;right:12px;z-index:1;background:rgba(26,110,255,0.12);border:1px solid rgba(26,110,255,0.3);color:#8090c0;border-radius:6px;width:28px;height:28px;font-size:16px;cursor:pointer;line-height:1;padding:0;" onmouseenter="this.style.background='rgba(26,110,255,0.28)'" onmouseleave="this.style.background='rgba(26,110,255,0.12)'">✕</button>
     <iframe id="bugModalFrame" src="about:blank" style="flex:1;border:none;border-radius:14px;background:#05040f;"></iframe>
@@ -305,6 +306,7 @@
 <script src="js/config/graph-tuning.js"></script>
 <script src="js/core/elements.js"></script>
 <script src="js/render/canvas.js"></script>
+<script src="js/render/quality.js"></script>
 <script src="js/render/fields.js"></script>
 <script src="js/core/bonds.js"></script>
 <script src="js/render/atoms.js"></script>

@@ -133,14 +133,34 @@ function drawNucleons(c, cx, cy, el, wobble, nucleonR) {
   const k = R / NUC_PARTICLE_R;
   const sorted = [...nuc.pts].sort((a, b) =>
     (a.lz - b.lz) || ((a.type === 'proton') - (b.type === 'proton')));
+  // THE COSTLIEST THING IN THE SCENE. Every nucleon is two gradients and a
+  // shadowBlur, per frame, and a combustion world has ~240 of them: more glow
+  // than the whole of the glow check in js/render/quality.js. So the tiers
+  // take it apart in steps: Detailed drops the shadowBlur, Simple draws flat,
+  // and Low drops the jitter and the + as well.
+  const flat = flatDraw(), low = _quality === 'low', glow = nucleonGlow();
   for (const p of sorted) {
     // A little life, so a nucleus is not a dead diagram. Per-particle phase.
-    const jx = Math.sin(wobble * 1.7 + p.i * 2.3) * R * 0.09;
-    const jy = Math.cos(wobble * 1.3 + p.i * 1.7) * R * 0.09;
+    const jx = low ? 0 : Math.sin(wobble * 1.7 + p.i * 2.3) * R * 0.09;
+    const jy = low ? 0 : Math.cos(wobble * 1.3 + p.i * 1.7) * R * 0.09;
     const px = cx + p.lx * k + jx, py = cy + p.ly * k + jy;
     const isP = p.type === 'proton';
     const mid  = isP ? '#ff1a65' : '#70707f';
     const core = isP ? '#ff80b0' : '#b0b0c4';
+
+    if (flat) {
+      c.fillStyle = mid;
+      c.beginPath(); c.arc(px, py, R, 0, Math.PI * 2); c.fill();
+      c.fillStyle = core;
+      c.beginPath(); c.arc(px, py, R * 0.5, 0, Math.PI * 2); c.fill();
+      if (isP && !low) {
+        c.fillStyle = 'rgba(255,255,255,0.88)';
+        c.font = 'bold ' + Math.max(6, Math.round(11 * R / 10)) + 'px Lexend, sans-serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('+', px, py + 1);
+      }
+      continue;
+    }
 
     const base = c.createRadialGradient(px, py, 0, px, py, R * 1.1);
     base.addColorStop(0, mid); base.addColorStop(0.82, mid);
@@ -152,7 +172,7 @@ function drawNucleons(c, cx, cy, el, wobble, nucleonR) {
     inner.addColorStop(0, core); inner.addColorStop(0.5, core);
     inner.addColorStop(1, 'rgba(0,0,0,0)');
     c.save();
-    c.shadowColor = core; c.shadowBlur = 8; c.globalAlpha = 0.82;
+    c.shadowColor = core; c.shadowBlur = glow ? 8 : 0; c.globalAlpha = 0.82;
     c.fillStyle = inner;
     c.beginPath(); c.arc(px, py, R, 0, Math.PI * 2); c.fill();
     c.restore();
@@ -537,6 +557,17 @@ function drawElectronDot(c, x, y, hex, dim, R, gain) {
   const k = gain == null ? 1 : gain;
   const a = (v) => Math.min(1, v * k).toFixed(3);
   R = R || BOND_DOT_GLOW;
+  const core = Math.max(1.5, R / 5.7) * (1 + 0.35 * Math.max(0, k - 1));
+  // Flat tiers: a faint disc for the halo (none on Low) and the solid core.
+  if (flatDraw()) {
+    if (_quality !== 'low') {
+      c.fillStyle = 'rgba(' + rgb + ',' + a(dim ? 0.10 : 0.2) + ')';
+      c.beginPath(); c.arc(x, y, R * 0.55, 0, Math.PI * 2); c.fill();
+    }
+    c.fillStyle = 'rgba(' + rgb + ',' + a(dim ? 0.4 : 0.92) + ')';
+    c.beginPath(); c.arc(x, y, core, 0, Math.PI * 2); c.fill();
+    return;
+  }
   const g = c.createRadialGradient(x, y, 0, x, y, R);
   g.addColorStop(0,    'rgba(' + rgb + ',' + a(dim ? 0.26 : 0.55) + ')');
   g.addColorStop(0.45, 'rgba(' + rgb + ',' + a(dim ? 0.10 : 0.22) + ')');
@@ -544,7 +575,6 @@ function drawElectronDot(c, x, y, hex, dim, R, gain) {
   c.fillStyle = g;
   c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
   c.fillStyle = 'rgba(' + rgb + ',' + a(dim ? 0.4 : 0.92) + ')';
-  const core = Math.max(1.5, R / 5.7) * (1 + 0.35 * Math.max(0, k - 1));
   c.beginPath(); c.arc(x, y, core, 0, Math.PI * 2); c.fill();
 }
 
@@ -566,6 +596,14 @@ function drawShellBands(c, x, y, el, vr, outerHex, nucR) {
     // vanishes on white. 0.6 made hydrogen's wide outer band a grey smudge.
     const peak = isLightMode() ? 0.45 : 0.30;
     const cc = t => 'rgba(' + rgb + ',' + (t * peak).toFixed(3) + ')';
+    // Flat tiers: one stroked ring where the band peaks, about as wide as the
+    // part of the gradient that reads, instead of a gradient per band.
+    if (flatDraw()) {
+      c.strokeStyle = cc(0.6);
+      c.lineWidth = hw * 0.7;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+      continue;
+    }
     const g = c.createRadialGradient(x, y, Math.max(0, r - hw), x, y, r + hw);
     g.addColorStop(0.00, cc(0));    g.addColorStop(0.25, cc(0.08));
     g.addColorStop(0.38, cc(0.65)); g.addColorStop(0.50, cc(1.00));
@@ -776,7 +814,7 @@ function drawForceArrow(x, y, dx) {
   ctx.lineWidth = 8;
   path(); ctx.stroke();
   ctx.strokeStyle = ctx.fillStyle = '#ffd84d';
-  ctx.shadowBlur = 8;
+  ctx.shadowBlur = glowPx(8);
   ctx.shadowColor = 'rgba(255,216,77,0.6)';
   ctx.lineWidth = 4;
   path(); ctx.stroke(); ctx.fill();

@@ -10,9 +10,11 @@ function timeScale() {
 function worldLoop(now) {
   worldRAF = requestAnimationFrame(worldLoop);
   // Hold to the tier's frame rate. rAF may fire at 120 Hz or more; 60 is plenty
-  // here, and the light tier settles for 30. Returning before `lastFrame` is
-  // touched means the skipped time still counts towards the next step's dt.
-  if (now - lastDrawn < frameBudgetMs - 1) return;
+  // here, and the weak tiers settle for 30 (less again while paused — see
+  // frameBudgetNow). Returning before `lastFrame` is touched means the skipped
+  // time still counts towards the next step's dt.
+  const asked = frameBudgetNow();
+  if (now - lastDrawn < asked - 1) return;
   lastDrawn = now;
   if (!lastFrame) lastFrame = now;
   // Clamp dt so a backgrounded tab does not resume with one enormous step that
@@ -20,6 +22,13 @@ function worldLoop(now) {
   const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
   const dt = rawDt * timeScale();
   lastFrame = now;
+  // Every drawn frame is timed for the adaptive tier (js/render/quality.js).
+  const w0 = performance.now();
+  worldFrame(rawDt, dt);
+  noteFrame(now, performance.now() - w0, asked);
+}
+
+function worldFrame(rawDt, dt) {
 
   // The One Bond tab is a static instrument: no physics, no electrons, nothing
   // moving unless a nucleus is being dragged. It still runs through this loop
@@ -64,10 +73,12 @@ function worldLoop(now) {
     // THE HEAVIEST TIER, for the length of the clip. The physics is stopped, so
     // the budget the sub-steps and the collision pass normally take is free,
     // and the thing on screen is a close-up held still to be looked at. The
-    // tier is put straight back, so a machine that benchmarked into `simple`
-    // keeps `simple` the moment the clip ends.
+    // tier is put straight back when the clip ends.
+    // NOT ON THE FLAT TIERS. A zoomed close-up at Hi-res is the most glow per
+    // pixel this sim ever draws, which is the last thing a machine already in
+    // Simple or Low should be handed.
     const tier = _quality;
-    _quality = 'hi-res';
+    if (!flatDraw()) _quality = 'hi-res';
     stepReplay(rawDt);
     _quality = tier;
     drawBarChart();
@@ -102,6 +113,9 @@ function worldLoop(now) {
 function startWorldLoop() {
   if (worldRAF === null) { lastFrame = 0; lastDrawn = 0; worldRAF = requestAnimationFrame(worldLoop); }
 }
+function stopWorldLoop() {
+  if (worldRAF !== null) { cancelAnimationFrame(worldRAF); worldRAF = null; }
+}
 
 function setRunning(on) {
   running = on;
@@ -120,13 +134,7 @@ toolbarIconLoop(0);      // the animated toolbar icons
 
 // Pick a quality tier from what this machine can actually draw. `runPerfTest()`
 // in the console re-measures and shows the numbers; the dropdown overrides it.
-(function _startupBenchmark() {
-  const ms = _runPerfBenchmark();
-  const tier = pickTier(ms);
-  _applyQuality(tier);
-  console.log(`[perf] worst-case frame ${ms.toFixed(2)} ms -> ${tier} @ ${TIER_FPS[tier]} fps` +
-              ' (call runPerfTest() for the full table)');
-})();
+runStartupChecks();      // both checks; see js/render/quality.js
 
 setViewModeActive(document.querySelector('.awheel-item[data-view="shells"]'));
 
@@ -169,6 +177,10 @@ function getBugState() {
     species:    world.bodies.map(b => formulaOf(b.els)),
     worldTime:  +world.time.toFixed(2),
     motionFraction: +(energyOfMotion() / energyAtSpawn).toFixed(4),
+    // Which tier, and why: the first thing to know about a report from a
+    // Chromebook.
+    quality:    { tier: _quality, ceiling: _qualityCeiling,
+                  glowMs: +benchScores.glowMs.toFixed(1), drawMs: +benchScores.drawMs.toFixed(1) },
     actionLog:  actionLog.slice(),
   };
 }

@@ -6515,6 +6515,91 @@ and 2.05, which is slider x 30.
 The axis title under the line graph (REACTION PROGRESS, or the followed atom's
 name) went from 8px to 12px (150%). It still sits clear of the scrub row.
 
+## Weak-machine safety: glow check restored, real Simple/Low tiers, adaptive
+
+**Why.** Sims have crashed Chromebooks; the graphics chip is what gives out.
+Reactions had inherited fission's glow check (100 particles, each two radial
+gradients plus `shadowBlur`, i.e. a graphics-chip test). `dcccc85` (Nov 8)
+replaced it with a draw check of the sim's own atoms. That check mostly
+measures the CPU: the atom glows had become cached sprites. Bonds had since
+built the full system (`f1cc254`, thresholds from real Chromebooks in
+`cb58404`/`012fde9`: clean 14.5 ms, loaded 30 ms). Reactions had none of it.
+
+**What the old check missed.** Measured on this Mac at 1366x768, combustion
+at HIGH with both graphs:
+- A Hi-res frame drew in 1.2 ms of JavaScript, but took 7.4 ms once the
+  graphics chip was synced (`getImageData` after the draw).
+- Most of the hidden cost is the nucleons. Each was two gradients plus
+  `shadowBlur = 8`, every frame, and a combustion world has 240 of them:
+  more than twice the whole of the glow check.
+
+**What changed** (all in `js/render/quality.js` unless noted):
+
+1. **Start-up: both checks, the worse wins.** The glow check is bonds' test
+   line for line (R = 10, two timed passes, min). Thresholds: Hi-res < 5 ms,
+   Detailed < 8, Simple < 30, else Low. So a clean Chromebook (14.5 ms) gets
+   Simple and a loaded one (30) gets Low. This Mac reads 1.8-3.5 ms.
+   - The draw check now does two warm-up passes and takes the faster of two
+     timed ones. It read 4-5 ms before (the start-up overhead was in the
+     number) and reads 3.2 now. Thresholds 7.9 / 18.3 / 40.
+   - A machine landing in Simple or Low is not offered Hi-res or Detailed in
+     the menu (electrons and bonds do the same).
+2. **Tiers that differ.**
+   - Detailed drops the nucleon `shadowBlur`.
+   - Simple draws everything flat: nucleons as two flat discs, shell bands as
+     one stroked ring, electron dots as a flat halo and core, no `shadowBlur`
+     anywhere (graphs and bars go through `glowPx()`), field glow at 0.12, and
+     30 fps, falling to 10 fps while the Reactions world is paused.
+   - Low is Simple without the nucleon jitter, the + on protons or the
+     electron halo, with the field glow at 0.08 and 5 fps paused. Choosing it,
+     by hand or automatically, turns the selector red and shows bonds' notice.
+   - The replay close-up no longer forces Hi-res on the flat tiers, and its
+     field glow keeps the tier's resolution there.
+   - Measured, the same combustion frame with the chip synced:
+     | Tier | 1x | 6x CPU throttle |
+     |---|---|---|
+     | Hi-res | 7.4 ms | 20.2 ms |
+     | Detailed | 5.7 | 18.3 |
+     | Simple | 2.9 | 12.5 |
+     | Low | 2.9 | 10.6 |
+3. **Adaptive.** Ported from bonds. Every drawn frame records its work (JS
+   ms) and its interval against the one asked for. The interval catches a
+   graphics chip that falls behind, since canvas calls return before the
+   chip does them.
+   - Step down when the median work is over 0.9x the budget, or the median
+     interval over 1.5x. A severe overload (work over 2x, or interval over
+     2.5x) goes straight to Simple.
+   - Step up only to the start-up result or the hand-picked tier.
+   - A tier entered upward that fails within 12 s lowers the ceiling.
+   - Tested: 40 ms frames took Hi-res to Simple in one step, then to Low; it
+     climbed back after the load stopped. Late frames alone (a 45 ms rAF hog
+     the controller does not time) took it to Simple, with the ceiling held
+     at Detailed afterwards.
+4. **No `backdrop-filter`** (`css/app.css`, `index.html`). Valence removed
+   these in `298885c`: a blur over a canvas that redraws every frame is
+   re-blurred every frame. Removed from the toolbar (18px), the graph panel
+   (3px, now 0.6 opaque like the bar panel), the One Bond snapshots and the
+   bug modal.
+5. **Hidden tab** stops the world loop, and the gap is not counted as a slow
+   frame.
+
+`tests/quality.spec.js` guards all of this. The bug report carries the tier,
+its ceiling and both start-up scores.
+
+**Still needed:** a real Chromebook reading. The CPU throttle cannot slow the
+graphics chip, so the glow thresholds rest on bonds' Chromebook data. Run
+`runPerfTest()` on one and check where it lands.
+
+## The time slider and a replay clip don't run at once
+
+Grabbing the scrub bar while a replay clip played left the clip "playing":
+the scrub view draws ahead of the replay in the main loop, so the scrubbed
+frames showed with the REPLAY banner still blinking over them. Now:
+- Taking the slider, or pressing its play button, stops the clip, as the
+  clip's own Stop would (`storyEnter`, `onPlay`).
+- The other way round: starting the reel while scrubbing hands the slider
+  back to live (`toggleReel`), so the clip is not hidden behind the scrub view.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

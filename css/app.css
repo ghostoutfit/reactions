@@ -20,8 +20,10 @@
   gap: 6px;
   padding: 10px 20px 10px;
   background: var(--ui-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  /* NO backdrop-filter, here or anywhere in this sim. A blur over a canvas
+     that redraws every frame is re-blurred every frame by the compositor, on
+     the GPU; valence removed every one for that reason (298885c) and weak
+     Chromebooks are GPU-bound. Nothing moves behind the toolbar anyway. */
   box-shadow: 0 4px 24px rgba(0,0,0,0.55);
 }
 
@@ -38,9 +40,8 @@
   overscroll-behavior: contain;
   padding: 8px;
   border-radius: 10px;
-  background: rgba(10,10,22,0.72);
+  background: rgba(10,10,22,0.9);     /* opaque, not blurred: see #toolbar */
   border: 1px solid rgba(123,111,255,0.22);
-  backdrop-filter: blur(6px);
 }
 #bondSnaps.visible { display: flex; }
 #bondSnapsHead {
@@ -269,10 +270,10 @@
   z-index: 10;
   display: none;
   flex-direction: row;
-  background: var(--ui-bg);
-  /* light: the graph lies over the world, which should show through it */
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  /* The graph lies over the world, which shows through it. Darker than
+     --ui-bg instead of blurred (see #toolbar): the same 0.6 as the bar panel
+     beside it, so the line reads over moving atoms. */
+  background: rgba(8,6,24,0.6);
   border-top: 1px solid var(--ui-border);
   box-shadow: 0 -1px 0 var(--accent1-dim), 0 -4px 20px rgba(0,0,0,0.5);
 }
@@ -484,7 +485,7 @@ body.light-mode #qualitySelect {
 
 /* The energy bar: see-through over the world, but white enough to read on */
 body.light-mode #energyBar {
-  background: rgba(255,255,255,0.88) !important; backdrop-filter: none !important;
+  background: rgba(255,255,255,0.88) !important;
   border-top: 1px solid var(--lm-line) !important; box-shadow: none !important;
 }
 body.light-mode #energyBar, body.light-mode #energyBar * { color: var(--lm-ink) !important; }
@@ -515,3 +516,18 @@ body.light-mode img[alt="logo"] { display: none !important; }
 }
 #qualitySelect:focus { outline: 1px solid rgba(255,100,100,0.4); }
 #qualitySelect:hover { color: rgba(255,255,255,0.55); border-color: rgba(255,255,255,0.18); }
+
+/* ── Low tier: the selector turns red and a notice says why (from bonds) ── */
+#qualitySelect.q-low { color: rgba(255,120,110,0.85); border-color: rgba(255,90,80,0.45); }
+#qualitySelect.q-low:hover { color: rgba(255,140,130,1); }
+#perfMsg {
+  position: fixed; top: 60px; right: 8px; z-index: 300;
+  max-width: min(340px, calc(100vw - 16px)); box-sizing: border-box;
+  background: rgba(40,10,12,0.94); color: #ffd9d4;
+  border: 1px solid rgba(255,90,80,0.5); border-radius: 8px;
+  padding: 9px 14px; font-size: 13px; line-height: 1.35; text-align: left;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+}
+#perfMsg.show { opacity: 1; }
+body.light-mode #perfMsg { background: #fff3f1 !important; color: #7a1510 !important; border-color: #c0392b !important; box-shadow: none; }

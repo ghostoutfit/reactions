@@ -155,6 +155,10 @@ function storyShow(i) {
 
 function storyEnter(i) {
   if (!story.frames.length) return;
+  // Taking the time slider stops a replay clip, as its own Stop would. The
+  // scrub view draws ahead of the replay in the main loop, so a clip left
+  // running kept its REPLAY banner blinking over the scrubbed frames.
+  if (replay.playing) stopReplay();
   story.scrub = true;
   story.idx = Math.max(0, Math.min(story.frames.length - 1, i));
   syncScrub();
@@ -186,6 +190,7 @@ function storyScrubBar() {
       // From the top if it is sitting at the end, which is what a second press
       // of a finished playback should obviously do.
       if (!story.scrub || story.idx >= story.frames.length - 1) storyEnter(0);
+      if (replay.playing) stopReplay();       // as storyEnter does
       story.playing = true;
       syncScrub();
     },

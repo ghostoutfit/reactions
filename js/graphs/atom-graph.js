@@ -48,7 +48,7 @@ function drawAtomGraph(t) {
       graphCtx.save();
       graphCtx.setLineDash(FIELDS_LINE_DASH);
       graphCtx.globalAlpha = alpha;
-      graphCtx.shadowBlur = LIGHT ? 0 : blur;
+      graphCtx.shadowBlur = glowPx(blur);
       graphCtx.shadowColor = fieldsCol;
       graphCtx.strokeStyle = fieldsCol;
       graphCtx.lineWidth = lw;
@@ -80,7 +80,7 @@ function drawAtomGraph(t) {
   graphCtx.restore();
 
   graphCtx.save();
-  graphCtx.shadowBlur = LIGHT ? 0 : 10;
+  graphCtx.shadowBlur = glowPx(10);
   graphCtx.shadowColor = fieldsCol;
   graphCtx.fillStyle = fieldsCol;
   graphCtx.beginPath(); graphCtx.arc(mx, py(E), 3.6, 0, Math.PI * 2); graphCtx.fill();

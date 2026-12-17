@@ -29,7 +29,7 @@ function drawSphere(c, p) {
   c.fillStyle = rgba(elemRgb(p.el), 1);
   c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
 
-  if (sphereDepth > 0) {
+  if (sphereDepth > 0 && !flatDraw()) {
     const g = c.createRadialGradient(p.x - r * 0.22, p.y - r * 0.22, r * 0.20,
                                      p.x, p.y, r * 1.02);
     g.addColorStop(0,    'rgba(0,0,0,0)');

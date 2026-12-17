@@ -146,7 +146,7 @@ setFieldRamp(fieldRamp);
 
 // ── Drawing the glow ──────────────────────────────────────────────────────────
 
-const FIELD_SCALE = { 'hi-res': 0.30, 'detailed': 0.20, 'simple': 0.12 };
+const FIELD_SCALE = { 'hi-res': 0.30, 'detailed': 0.20, 'simple': 0.12, 'low': 0.08 };
 
 // THE REPLAY CAN AFFORD MORE. While a clip runs the physics is stopped dead —
 // no sub-steps, no collision pass, no electron walk — so the frame budget the
@@ -227,7 +227,8 @@ function drawFieldHeatmap(destCtx, segsIn, boxW, boxH, opts) {
   // so the buffer is cut to the viewport instead, which buys the visible part
   // 3-4x the pixels for the same cost. `view` is in world units, like
   // everything else below the zoom.
-  // The clip's own resolution does not depend on the tier. Playback forces
+  // The clip's own resolution does not depend on the tier, except on the flat
+  // tiers, which keep their own (see js/render/quality.js). Playback forces
   // hi-res for the frames it steps, but a clip starts and ends on frames that
   // are not inside that swap, and a buffer that changes size mid-clip is a
   // visible softening on the first frame of every replay.
@@ -238,7 +239,7 @@ function drawFieldHeatmap(destCtx, segsIn, boxW, boxH, opts) {
   // it is the one place where buying resolution back is worth real money.
   const view = (replayCam && !boxW) ? replayView() : null;
   const scale = (opts && opts.scale) ||
-                (view ? FIELD_SCALE['hi-res'] * replayDetail
+                (view ? (flatDraw() ? FIELD_SCALE[_quality] : FIELD_SCALE['hi-res'] * replayDetail)
                       : (FIELD_SCALE[_quality] || 0.2))
               * (boxW ? 1 : drawZoom());
   const bw = view ? view.w : (boxW || world.w);

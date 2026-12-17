@@ -24,8 +24,30 @@ disk or through any static server (`npx serve .`).
 
 Type **`dev`** anywhere on the page to open the dev panel: sliders for the
 values being tuned by eye. Console diagnostics are on `window`: `runBarAudit()`,
-`runBreakTests()`, `runPerfTest()`, `speedHistogram()`, `energySplit()`,
-`fieldTest()`.
+`runBreakTests()`, `runPerfTest()`, `perfReport()`, `speedHistogram()`,
+`energySplit()`, `fieldTest()`.
+
+## Weak machines (Chromebooks)
+
+Sims have crashed school Chromebooks, so `js/render/quality.js` errs towards
+drawing less. In short:
+
+- **Two start-up checks:**
+  - a glow check, which tests the graphics chip; it is the bonds sim's test,
+    so its Chromebook calibration carries over;
+  - a draw check of this sim's own atoms.
+  - The worse of the two sets the tier.
+- **The tiers really differ.** Simple draws flat (no gradients, no
+  `shadowBlur`) at 30 fps. Low goes further and shows a notice.
+- **Hi-res and Detailed are removed from the menu** when the machine lands in
+  Simple or Low.
+- **Adaptive:** the tier steps down while running if frames take too long
+  or arrive late.
+- **No `backdrop-filter` anywhere.** A blur over the redrawing canvas costs
+  the graphics chip every frame.
+
+For a new Chromebook data point, open the live sim there and run
+`runPerfTest()` in the console.
 
 ## Where things are
 
@@ -42,6 +64,7 @@ values being tuned by eye. Console diagnostics are on `window`: `runBarAudit()`,
 | Atoms re-forming into products | `js/core/recombination.js` |
 | The energy bookkeeping (kJ/mol, what the bars count from) | `js/core/energy.js` |
 | A tab's own behaviour | `js/tabs/one-bond.js`, `js/tabs/sandbox.js` (Reactions is the main world) |
+| Quality tiers, the start-up checks, the adaptive controller | `js/render/quality.js` |
 
 ### The layout
 
@@ -56,7 +79,8 @@ js/
                     graph-tuning, reactions
   core/             the simulation: elements, bonds, world, physics,
                     recombination, energy
-  render/           drawing the scene: canvas, fields (the glow), atoms, renderer
+  render/           drawing the scene: canvas, quality (the tiers and the
+                    weak-machine checks), fields (the glow), atoms, renderer
   graphs/           the energy displays: line graph and its curve, bar chart,
                     replay of a followed atom, the scrubbable story, atom graph
   ui/               controls, dev panel, themes, toolbar icons, action log,

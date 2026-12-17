@@ -118,7 +118,7 @@ function drawBarChart() {
   // Left border glow
   c.save();
   c.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : 'rgba(0,200,255,0.4)';
-  c.shadowBlur  = LIGHT ? 0 : 12;
+  c.shadowBlur = glowPx(12);
   c.strokeStyle = LIGHT ? 'rgba(0,0,0,0.20)' : 'rgba(0,180,255,0.25)';
   c.lineWidth   = 1;
   c.beginPath(); c.moveTo(0, 0); c.lineTo(0, H); c.stroke();
@@ -155,8 +155,8 @@ function drawBarChart() {
       ? (LIGHT ? 'rgba(0,0,0,0.55)' : 'rgba(0,200,255,0.7)')
       : (LIGHT ? 'rgba(0,0,0,0.15)' : 'rgba(0,200,255,0.2)');
     c.lineWidth = isBaseline ? 2 : 1.5;
-    if (isBaseline) { c.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : 'rgba(0,200,255,1)'; c.shadowBlur = LIGHT ? 0 : 8; }
-    else c.shadowBlur = 0;
+    if (isBaseline) { c.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : 'rgba(0,200,255,1)'; c.shadowBlur = glowPx(8); }
+    else c.shadowBlur = glowPx(0);
     c.beginPath(); c.moveTo(0, py); c.lineTo(W, py); c.stroke();
     // The gridlines are KEPT and left unnumbered. They are what makes the two
     // bars comparable at a glance and what ties a bar's height to the line
@@ -189,20 +189,20 @@ function drawBarChart() {
 
       c.save();                                   // outer glow
       if (bar.dashed) c.setLineDash([5, 3]);
-      c.shadowColor = bar.glow; c.shadowBlur = 22;
+      c.shadowColor = bar.glow; c.shadowBlur = glowPx(22);
       c.strokeStyle = bar.color; c.lineWidth = 3; c.globalAlpha = 0.5;
       c.beginPath(); c.roundRect(x, barTop, bw, barPx, [r, r, 2, 2]); c.stroke();
       c.restore();
 
       c.save();                                   // crisp neon outline
       if (bar.dashed) c.setLineDash([5, 3]);
-      c.shadowColor = bar.glow; c.shadowBlur = 6;
+      c.shadowColor = bar.glow; c.shadowBlur = glowPx(6);
       c.strokeStyle = bar.color; c.lineWidth = 3;
       c.beginPath(); c.roundRect(x, barTop, bw, barPx, [r, r, 2, 2]); c.stroke();
       c.restore();
 
       c.save();                                   // value, always a whole number
-      c.shadowColor = bar.glow; c.shadowBlur = 6;
+      c.shadowColor = bar.glow; c.shadowBlur = glowPx(6);
       c.fillStyle = bar.color;
       c.font = 'bold 13px Inter, system-ui, sans-serif';
       const clipped = barTop < chartTop + 14;
@@ -212,7 +212,7 @@ function drawBarChart() {
 
     // Label below the baseline, two lines, fusion's sizes
     c.save();
-    c.shadowColor = bar.glow; c.shadowBlur = 6;
+    c.shadowColor = bar.glow; c.shadowBlur = glowPx(6);
     c.fillStyle = bar.color;
     c.font = 'bold 16px Inter, system-ui, sans-serif';
     const words = bar.label.split(' ');
@@ -225,7 +225,7 @@ function drawBarChart() {
   c.save();
   const tCol = LIGHT ? '#000' : 'rgba(0,200,255,0.75)';
   c.shadowColor = LIGHT ? 'rgba(0,0,0,0)' : tCol;
-  c.shadowBlur  = LIGHT ? 0 : 14;
+  c.shadowBlur = glowPx(14);
   c.fillStyle   = tCol;
   c.font        = 'bold 13px Inter, system-ui, sans-serif';
   c.textAlign   = 'center';
