@@ -345,9 +345,9 @@ document.getElementById('playbackSpeed').addEventListener('change', function () 
   }
 });
 
-// Energy graph show/hide. The key, the graph and the percentage appear together,
-// each via its own `.visible` class (they are display:none by default).
-const GRAPH_PARTS = ['energyGraphKey', 'energyGraphBox'];
+// Energy graph show/hide. Hiding takes the key, the graph and its grip; the
+// box they sit in stays, because the scrub bar lives in it and stays live with
+// the graph hidden.
 // ON by default. It was off on the argument that the sim is the thing to look
 // at; with the fields line now fitted to its own axis it is a reaction curve
 // rather than a flat thing along the bottom, and it is worth arriving to.
@@ -355,7 +355,10 @@ let graphShown = true;
 
 function setGraphShown(on) {
   graphShown = on;
-  for (const id of GRAPH_PARTS) document.getElementById(id).classList.toggle('visible', on);
+  document.getElementById('energyGraphKey').classList.toggle('visible', on);
+  const box = document.getElementById('energyGraphBox');
+  box.classList.add('visible');
+  box.classList.toggle('graph-off', !on);
   document.getElementById('energyGraphToggle').innerHTML =
     (on ? 'HIDE' : 'SHOW') + ' LINE<br>GRAPH';
   // The canvas has no width while hidden, so re-measure once it is back
@@ -369,6 +372,17 @@ function updateGraphBtn() { setGraphShown(graphShown); }
 
 document.getElementById('energyGraphToggle').addEventListener('click', () => {
   setGraphShown(!graphShown);
+});
+
+// The bar chart's show/hide, beside the line graph's. Hidden, the scene takes
+// back the strip the bars sat on (see `barsVisible`), carrying the molecules
+// with the wall exactly as showing the line graph does.
+document.getElementById('barGraphToggle').addEventListener('click', () => {
+  barsShown = !barsShown;
+  document.getElementById('barGraphToggle').innerHTML =
+    (barsShown ? 'HIDE' : 'SHOW') + ' BAR<br>GRAPH';
+  restretchWorld();
+  drawBarChart();
 });
 
 // THE TOOLBAR SETTLES AFTER THE FIRST LAYOUT — its fonts arrive late and it

@@ -244,7 +244,7 @@ function drawBarChart() {
 // of canvas empty (see sceneW and syncWorldBox).
 function syncBarPanel() {
   const panel = document.getElementById('barPanel');
-  panel.style.display = '';
+  panel.style.display = barsVisible() ? '' : 'none';
   const tbH  = document.getElementById('toolbar').offsetHeight;
   const sbEl = document.getElementById('energyBar');
   // THE BARS DO NOT MOVE WHEN THE LINE GRAPH OPENS. The panel stops at the top

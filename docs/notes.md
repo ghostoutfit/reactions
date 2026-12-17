@@ -6353,6 +6353,27 @@ in renderer.js), so the close-up's zoom does not scale it, and the followed
 atom in the middle of the band stays clear. Stroke only, so atoms behind it
 still show. Dev sliders: "REPLAY text size", "REPLAY blink".
 
+**Simplifying the bottom bar.** Three changes.
+
+1. *The scrub bar stays with the line graph hidden.* It sat inside the graph's
+box and was hidden with it. Hiding the graph now hides the canvas, its grip and
+the key (`#energyGraphBox.graph-off`); the box keeps the scrub row and the
+stopwatch counter keeps counting.
+
+2. *HIDE BAR GRAPH, beside HIDE LINE GRAPH.* Two 96 px buttons fit the 224 px
+readout column, one under each bar. Hidden, the bar panel goes and `sceneW()`
+gives the strip back to the scene (`barsVisible()`), with the molecules carried
+by `restretchWorld` as the line graph's toggle already does. The readout column
+keeps its width so the buttons never move. Reactions only: the button lives in
+the energy bar, which only Reactions has, so the other tabs always show the
+bars. A tab switch restretches only while the bars are hidden. Restretching on
+every switch made the visual suite flaky (1-pixel diffs on a different test
+each run, One Bond included): the box can differ by a pixel while the toolbar
+settles, and rescaling then nudges the molecules by timing.
+
+3. *The REPLAY banner is plain filled Lexend 700*, no outline, glow or letter
+spacing. At the top of its blink it now covers atoms behind it.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

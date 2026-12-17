@@ -347,8 +347,12 @@
   background: rgba(26,110,255,0.04);
 }
 #energyGraphBox.visible { display: flex; }
+/* Line graph hidden: the box keeps only the scrub row. */
+#energyGraphBox.graph-off { border-bottom-color: transparent; background: none; }
+#energyGraphBox.graph-off #energyGraph,
+#energyGraphBox.graph-off #graphGrip { display: none; }
 
-#energyGraphToggle {
+#energyGraphToggle, #barGraphToggle {
   border: 1px solid var(--accent2);
   border-radius: 8px;
   font-size: 12px;
@@ -378,7 +382,7 @@
   text-shadow: 0 0 4px rgba(255,255,255,0.5), 0 0 10px var(--accent2);
   transition: all 0.2s;
 }
-#energyGraphToggle:hover { background: var(--accent2-glow); }
+#energyGraphToggle:hover, #barGraphToggle:hover { background: var(--accent2-glow); }
 #energyGraphToggle.active {
   box-shadow:
     inset 0 0 8px var(--accent2-dim),

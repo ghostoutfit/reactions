@@ -197,7 +197,8 @@ function syncScrub() {
   storyScrubBar().update({
     frames: story.frames.length, index: story.idx,
     playing: story.playing, scrubbing: story.scrub,
-    // Reactions only, and only with the graph open, because it sits under it.
-    visible: reactionsOn() && graphShown,
+    // Reactions only. It stays with the line graph hidden: the run is still
+    // worth scrubbing without the curve.
+    visible: reactionsOn(),
   });
 }

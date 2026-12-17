@@ -916,7 +916,10 @@ function applyTab(tab) {
   } else {
     canvas.style.cursor = '';
   }
-  syncWorldBox();
+  // Hidden bars give the Reactions tab a wider box than the others, so then a
+  // switch moves the right wall and the molecules go with it. Otherwise the box
+  // is the same on every tab and only needs re-measuring.
+  if (barsShown) syncWorldBox(); else restretchWorld();
   syncSnapPanel();
   syncReplayBtn();
   drawBarChart();

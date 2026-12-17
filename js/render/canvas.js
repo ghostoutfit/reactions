@@ -20,7 +20,13 @@ const barCtx         = barChartCanvas.getContext('2d');
 // this width rather than the canvas's own. Drawing that fills the whole canvas
 // (the background, the field buffer) still uses canvas.width: the panel is
 // painted over it.
-function sceneW() { return Math.max(200, canvas.width - BAR_PANEL_W); }
+//
+// The bars can be hidden on the Reactions tab (HIDE BAR GRAPH, beside the line
+// graph's button), and the scene then takes the strip back. The other tabs have
+// no such button, so they always show them.
+let barsShown = true;
+function barsVisible() { return barsShown || !reactionsOn(); }
+function sceneW() { return Math.max(200, canvas.width - (barsVisible() ? BAR_PANEL_W : 0)); }
 
 // ─── The camera, on the Reactions tab only ───────────────────────────────────
 // ZOOMING OUT IS A CAMERA MOVE, NOT A SMALLER ATOM.
