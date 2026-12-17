@@ -30,15 +30,17 @@ function formulaOf(els) {
 // Shows what is in the world, counted against the reaction's own equation: the
 // reactants stacked in the left column and the products in the right, a "xN"
 // count beside each formula. Every species of the equation always has its chip,
-// so the products read x0 before anything has formed. Intermediates (free
-// atoms, OH, CO, ...) are not either side and are not counted. The chips are
+// so the products read x0 before anything has formed. Free single atoms are
+// counted between the two sides, one chip per element in the reaction (H and O
+// for water); other intermediates (OH, CO, ...) are not counted. The chips are
 // rebuilt only when the reaction changes; a count changing just rewrites its
 // text.
 let speciesCounterReaction = null;
 function updateSpeciesCounters() {
   const rowR = document.getElementById('reactantCounters');
   const rowP = document.getElementById('productCounters');
-  if (!rowR || !rowP) return;
+  const rowA = document.getElementById('atomCounters');
+  if (!rowR || !rowP || !rowA) return;
 
   // In the order the equation writes them: each side sorted by where its
   // formula first appears on that side of the label's arrow.
@@ -54,7 +56,7 @@ function updateSpeciesCounters() {
       for (const els of list) {
         const chip = document.createElement('div');
         chip.style.cssText = 'background:rgba(255,255,255,0.05);' +
-          'border-radius:6px;padding:2px 5px;text-align:center;line-height:1.2;white-space:nowrap;';
+          'border-radius:6px;padding:2px 4px;text-align:center;line-height:1.2;white-space:nowrap;';
         chip.innerHTML =
           '<span class="sp-count" style="font-size:16px;font-weight:700;color:var(--text-dim);"></span>' +
           '<span style="font-size:16px;font-weight:700;color:' + colour + '">' + formulaOf(els) + '</span>';
@@ -62,12 +64,37 @@ function updateSpeciesCounters() {
         row.appendChild(chip);
       }
     }
+    // The elements in formula order (C, H, then the rest). The chips share
+    // the height the side columns set; three of them (combustion's C, H, O)
+    // are a size smaller and closer together to fit it.
+    const rank = (e) => e === 'C' ? 0 : e === 'H' ? 1 : 2;
+    const els = [...new Set(reactantSpeciesList().flat())]
+      .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const small = els.length > 2;
+    rowA.style.gap = small ? '1px' : '4px';
+    rowA.innerHTML = '';
+    for (const el of els) {
+      const chip = document.createElement('div');
+      chip.style.cssText = 'background:rgba(255,255,255,0.05);border-radius:6px;' +
+        'flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;' +
+        'padding:0 4px;line-height:1;white-space:nowrap;';
+      const fs = small ? '13px' : '16px';
+      chip.innerHTML =
+        '<span class="sp-count" style="font-size:' + fs + ';font-weight:700;color:var(--text-dim);"></span>' +
+        '<span style="font-size:' + fs + ';font-weight:700;color:var(--text-dim);">' + el + '</span>';
+      chip.dataset.el = el;
+      rowA.appendChild(chip);
+    }
   }
 
-  const tally = new Map();
+  const tally = new Map(), free = new Map();
   for (const b of world.bodies) {
     const k = speciesKey(b.els);
     tally.set(k, (tally.get(k) || 0) + 1);
+    if (b.els.length === 1) free.set(b.els[0], (free.get(b.els[0]) || 0) + 1);
+  }
+  for (const chip of rowA.children) {
+    chip.querySelector('.sp-count').textContent = '\u00d7' + (free.get(chip.dataset.el) || 0) + '\u00a0';
   }
   for (const [row] of sides) {
     for (const chip of row.children) {
@@ -87,7 +114,7 @@ function drawAtomIcon(c, px, py, el, R) {
   // at icon size, so the icons just carry the element's colour and relative size.
   // An element with a body is opaque — that is the whole of what makes carbon
   // read as black — so the wash is solid for it and a tenth for everyone else.
-  c.fillStyle = rgba(e.rgb, e.body ? 1 : 0.10);
+  c.fillStyle = rgba(elemRgb(el), e.body ? 1 : 0.10);
   c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fill();
   // The ring is drawn in the element's INK, which for carbon is not its colour:
   // a black ring on a black disc is not a ring.

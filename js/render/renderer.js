@@ -7,7 +7,7 @@
 // it is part of the world. Kept faint on purpose; delete the call in drawWorld
 // if it reads as clutter.
 function drawWalls() {
-  const LIGHT = document.body.classList.contains('screenshot-mode');
+  const LIGHT = document.body.classList.contains('light-mode');
   ctx.save();
   ctx.strokeStyle = LIGHT ? 'rgba(0,0,0,0.22)' : 'rgba(150,190,255,0.16)';
   // One SCREEN pixel. The scene is drawn through the zoom, so a lineWidth of 1
@@ -18,7 +18,7 @@ function drawWalls() {
 }
 
 function drawWorld() {
-  ctx.fillStyle = document.body.classList.contains('screenshot-mode') ? getBgColor() : sceneBg();
+  ctx.fillStyle = sceneBg();
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();

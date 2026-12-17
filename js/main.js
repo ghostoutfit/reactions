@@ -44,7 +44,10 @@ function worldLoop(now) {
   // recording, so there is nothing for the physics to catch up on afterwards.
   if (story.scrub) {
     if (story.playing) {
-      story.idx += rawDt * STORY_HZ;
+      // At the turtle/rabbit speed, as the live world runs. The frames were
+      // sampled per SIM second, so at the slider's setting playback looks
+      // just as the run did live.
+      story.idx += dt * STORY_HZ;
       if (story.idx >= story.frames.length - 1) {
         story.idx = story.frames.length - 1;
         story.playing = false;

@@ -26,7 +26,7 @@ function drawSphere(c, p) {
   const r = ATOM_RADIUS * e.rScale;
   const TAU = Math.PI * 2;
 
-  c.fillStyle = rgba(e.rgb, 1);
+  c.fillStyle = rgba(elemRgb(p.el), 1);
   c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
 
   if (sphereDepth > 0) {
@@ -114,7 +114,7 @@ let sphereDepth = 0.40;
 // A thin rim for definition. No glow: shadowBlur in a per-atom path is what
 // cost 8.3 ms a frame here.
 function drawMoleculeRim(c, runs) {
-  const LIGHT = document.body.classList.contains('screenshot-mode');
+  const LIGHT = document.body.classList.contains('light-mode');
   c.save();
   c.strokeStyle = LIGHT ? 'rgba(0,0,0,0.50)' : 'rgba(255,255,255,0.22)';
   c.lineWidth   = 1.5;

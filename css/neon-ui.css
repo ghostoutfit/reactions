@@ -322,8 +322,7 @@ input[type="range"]::-moz-range-thumb {
   border-color: rgba(255,255,255,0.55);
   box-shadow: 0 0 6px rgba(255,255,255,0.4), 0 0 14px rgba(255,255,255,0.15);
 }
-#themeA { background: #1a6eff; }
-#themeB { background: #bd00ff; }
-#themeC { background: #00f5e0; }
+/* The light/dark toggle: a white dot in dark mode, a dark one in light mode —
+   it shows the mode a press will switch TO. */
 #themeLight { background: #fff; }
-#bgColorPicker { display:none; width:22px; height:22px; padding:2px; border-radius:4px; border:1px solid rgba(0,0,0,0.25); cursor:pointer; vertical-align:middle; margin-left:4px; }
+body.light-mode #themeLight { background: #1a1a2e; border-color: rgba(0,0,0,0.4); }

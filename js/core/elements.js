@@ -10,9 +10,14 @@
 // ─── Elements ─────────────────────────────────────────────────────────────────
 // The colour an element's shells and electrons are drawn in, which is its own
 // colour unless it is too dark to see itself by.
+// An element's own colour, for the current mode: `light` on a white scene.
+function elemRgb(el) {
+  const e = ELEMENTS[el] || ELEMENTS[DEFAULT_ELEMENT];
+  return isLightMode() && e.light ? e.light : e.rgb;
+}
 function elemInk(el) {
   const e = ELEMENTS[el] || ELEMENTS[DEFAULT_ELEMENT];
-  return e.ink || e.rgb;
+  return isLightMode() ? elemRgb(el) : (e.ink || e.rgb);
 }
 
 // The shell BAND and the electron DOTS. Both fall through to `elemInk` for
@@ -26,7 +31,7 @@ function elemShellInk(el) {
 
 function elemEInk(el) {
   const e = ELEMENTS[el] || ELEMENTS[DEFAULT_ELEMENT];
-  return e.eInk || e.ink || e.rgb;
+  return isLightMode() ? elemRgb(el) : (e.eInk || e.ink || e.rgb);
 }
 function elemLayer(el) { return (ELEMENTS[el] && ELEMENTS[el].layer) || 0; }
 
@@ -99,7 +104,23 @@ function sceneBgRgb() {
           Math.min(255, g + Math.round(bgLift * 0.40)),
           Math.min(255, b + bgLift)];
 }
-function sceneBg() { return 'rgb(' + sceneBgRgb().join(',') + ')'; }
+// LIGHT MODE paints every tab's scene white, here in the one place all three
+// renderers ask. See js/ui/themes.js.
+const LIGHT_BG = '#ffffff';
+// Energy of motion and energy in fields in light mode: the dark theme's red and
+// purple, darkened to read on white. The CSS key uses the same two (--lm-motion,
+// --lm-fields in app.css).
+const LIGHT_MOTION_COLOR = '#b4142c';
+const LIGHT_FIELDS_COLOR = '#6a1fa0';
+function isLightMode() { return document.body.classList.contains('light-mode'); }
+// Text and lines drawn ON the scene: white on the dark one, near-black on the
+// light one, and a little heavier there, because dark on white needs more
+// weight to read as strongly as light on black.
+function ink(a) {
+  return isLightMode() ? 'rgba(20,22,40,' + Math.min(1, a * 1.15 + 0.1).toFixed(2) + ')'
+                       : 'rgba(255,255,255,' + a + ')';
+}
+function sceneBg() { return isLightMode() ? LIGHT_BG : 'rgb(' + sceneBgRgb().join(',') + ')'; }
 
 // The bar chart's panel. It was a fixed rgba(4,3,20,0.88), which over the old
 // (5,4,15) scene composited to (4,3,19) — all but the same colour, which is why
@@ -107,10 +128,10 @@ function sceneBg() { return 'rgb(' + sceneBgRgb().join(',') + ')'; }
 // Lifting the scene without lifting this turned it into a dark rectangle beside
 // a lighter scene. It now follows the scene by the ratios it used to sit at,
 // so it stays a hair darker and a hair bluer than whatever the scene is.
-function panelBg() {
+function panelBg(alpha = 0.88) {
   const [r, g, b] = sceneBgRgb();
   return 'rgba(' + Math.round(r * 0.8) + ',' + Math.round(g * 0.75) + ',' +
-                   Math.min(255, Math.round(b * 1.33)) + ',0.88)';
+                   Math.min(255, Math.round(b * 1.33)) + ',' + alpha + ')';
 }
 function applySceneBg() {
   document.body.style.background = sceneBg();

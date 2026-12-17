@@ -65,12 +65,23 @@ const world = {
   time: 0,             // seconds of simulated time since the last respawn
 };
 
-// The world fills the band of canvas between the toolbar and the energy bar, so
-// nothing can drift behind an opaque panel and look like it vanished.
+// THE BOTTOM ROW of the energy bar — the time wiper and the graph buttons —
+// which is the same height whether or not the line graph is open. The world
+// stops on top of it; the open graph lies over the world, see-through, rather
+// than pushing the world up. 0 where the energy bar is not shown.
+function energyBarBaseH() {
+  const sbEl = document.getElementById('energyBar');
+  if (!sbEl || sbEl.style.display === 'none' || !sbEl.classList.contains('visible')) return 0;
+  const btns = document.getElementById('energyBarButtons');
+  return btns.offsetHeight + (sbEl.offsetHeight - sbEl.clientHeight);
+}
+
+// The world fills the band of canvas between the toolbar and the energy bar's
+// bottom row, so nothing can drift behind an opaque panel and look like it
+// vanished. The graphs are not opaque: they lie over it.
 function syncWorldBox() {
   const tbH  = document.getElementById('toolbar').offsetHeight;
-  const sbEl = document.getElementById('energyBar');
-  const sbH  = sbEl.classList.contains('visible') ? sbEl.offsetHeight : 0;
+  const sbH  = energyBarBaseH();
   const oldW = world.w, oldH = world.h;
   world.top = tbH;
   // The bar chart owns the right-hand strip on EVERY tab, so the walls stop

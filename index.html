@@ -37,11 +37,7 @@
         <option value="detailed">Detailed</option>
         <option value="simple">Simple</option>
       </select>
-      <button class="theme-btn active" id="themeA" title="Synthwave"></button>
-      <button class="theme-btn" id="themeB" title="Industrial"></button>
-      <button class="theme-btn" id="themeC" title="Neon Blue"></button>
-      <button class="theme-btn" id="themeLight" title="Light mode"></button>
-<input type="color" id="bgColorPicker" value="#ffffff" title="Background color">
+      <button class="theme-btn" id="themeLight" title="Light mode" aria-pressed="false"></button>
       <a id="bugReportBtn" title="Report a bug" style="cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;"><span class="slider-icon" style="background:white;border-radius:50%;padding:2px;filter:drop-shadow(0 0 5px rgba(255,50,50,0.95)) drop-shadow(0 0 14px rgba(255,30,30,0.7)) drop-shadow(0 0 28px rgba(220,0,0,0.45));">🐞</span></a>
     </div>
   </div>
@@ -95,9 +91,16 @@
              has its slot, so the products read x0 before anything has formed
              and the columns never change shape mid-run. The columns are equal
              width whatever they hold. Filled by updateSpeciesCounters(). -->
-        <div id="speciesCounters" style="display:flex;gap:5px;">
-          <div id="reactantCounters" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;"></div>
-          <div id="productCounters" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;"></div>
+        <!-- Between them, the free single atoms, one count per element of the
+             reaction: the pieces it passes through between the two sides.
+             Absolutely placed, so the side columns alone set the height and
+             three elements share the height of two chips. -->
+        <div id="speciesCounters" style="display:flex;gap:4px;">
+          <div id="reactantCounters" style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px;"></div>
+          <div style="flex:1 1 0;min-width:0;position:relative;">
+            <div id="atomCounters" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+          <div id="productCounters" style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px;"></div>
         </div>
       </div>
 
@@ -207,14 +210,8 @@
         <button id="sbAddCH4" class="btn sb-add" title="Add a CH4">
           <canvas class="sb-thumb"></canvas><span>CH&#8324;</span>
         </button>
-        <button id="sbAddCO2" class="btn sb-add" title="Add a CO2">
-          <canvas class="sb-thumb"></canvas><span>CO&#8322;</span>
-        </button>
         <button id="sbAddN2H4" class="btn sb-add" title="Add an N2H4">
           <canvas class="sb-thumb"></canvas><span>N&#8322;H&#8324;</span>
-        </button>
-        <button id="sbAddNH3" class="btn sb-add" title="Add an NH3">
-          <canvas class="sb-thumb"></canvas><span>NH&#8323;</span>
         </button>
       </div>
       <!-- Sized for "nothing yet", the widest count it shows, so Clear sits

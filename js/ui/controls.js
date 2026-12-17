@@ -348,10 +348,9 @@ document.getElementById('playbackSpeed').addEventListener('change', function () 
 // Energy graph show/hide. Hiding takes the key, the graph and its grip; the
 // box they sit in stays, because the scrub bar lives in it and stays live with
 // the graph hidden.
-// ON by default. It was off on the argument that the sim is the thing to look
-// at; with the fields line now fitted to its own axis it is a reaction curve
-// rather than a flat thing along the bottom, and it is worth arriving to.
-let graphShown = true;
+// OFF by default, with the bars, to keep the first screen simple: the
+// molecules first, the graphs one press away.
+let graphShown = false;
 
 function setGraphShown(on) {
   graphShown = on;
@@ -363,9 +362,9 @@ function setGraphShown(on) {
     (on ? 'HIDE' : 'SHOW') + ' LINE<br>GRAPH';
   // The canvas has no width while hidden, so re-measure once it is back
   if (on) resize();
-  // Showing or hiding the graph changes the energy bar's height, which moves
-  // the bottom wall. Without this the world keeps its old box and leaves a gap.
-  restretchWorld();
+  // The graph lies over the world, so the box does not change; this only
+  // re-measures it and the bar panel.
+  syncWorldBox();
   syncScrub();
 }
 function updateGraphBtn() { setGraphShown(graphShown); }
@@ -377,11 +376,15 @@ document.getElementById('energyGraphToggle').addEventListener('click', () => {
 // The bar chart's show/hide, beside the line graph's. Hidden, the scene takes
 // back the strip the bars sat on (see `barsVisible`), carrying the molecules
 // with the wall exactly as showing the line graph does.
-document.getElementById('barGraphToggle').addEventListener('click', () => {
-  barsShown = !barsShown;
+function syncBarBtn() {
   document.getElementById('barGraphToggle').innerHTML =
     (barsShown ? 'HIDE' : 'SHOW') + ' BAR<br>GRAPH';
-  restretchWorld();
+}
+syncBarBtn();   // the label follows the default, wherever that is set
+document.getElementById('barGraphToggle').addEventListener('click', () => {
+  barsShown = !barsShown;
+  syncBarBtn();
+  syncWorldBox();   // shows or hides the panel; the world box does not change
   drawBarChart();
 });
 
@@ -395,7 +398,7 @@ if (window.ResizeObserver) {
 
 // ── Dragging the graph's top edge ───────────────────────────────────────────
 // The energy bar is anchored to the bottom of the window, so a taller graph
-// grows UPWARD and takes the room out of the scene. That is the same move
+// grows UPWARD, over the scene. That is the same move
 // showing the graph already makes, so it goes through the same two calls:
 // `syncBarPanel` re-fits the bar chart beside it, and `restretchWorld` carries
 // the molecules with the bottom wall rather than leaving them outside it.

@@ -17,10 +17,14 @@ const ATOM_RADIUS = 30;
 // No charge here: the field view draws bonds, not charges, so a partial charge
 // per atom would be a number nothing reads. The charge-attraction work will
 // want electronegativity (H 2.20, O 3.44) rather than a hand-set q.
+// `light` is the same hue for LIGHT MODE, dark enough to read on white: each
+// is at least 3:1 against it, the WCAG floor for graphics. The dark-mode
+// colours are tuned for black and several vanish on white (hydrogen's grey,
+// carbon's yellow). Read through `elemRgb`, never `.rgb` directly.
 const ELEMENTS = {
-  H:  { label: 'H',  rgb: '185,192,205', rScale: 1.00 },   // grey
-  O:  { label: 'O',  rgb: '232,56,47',   rScale: 1.27 },   // red
-  He: { label: 'He', rgb: '127,219,232', rScale: 1.17 },   // pale cyan — noble
+  H:  { label: 'H',  rgb: '185,192,205', light: '84,96,116',  rScale: 1.00 },   // grey
+  O:  { label: 'O',  rgb: '232,56,47',   light: '200,32,32',  rScale: 1.27 },   // red
+  He: { label: 'He', rgb: '127,219,232', light: '0,124,144',  rScale: 1.17 },   // pale cyan — noble
   // CARBON IS YELLOW, and yellow can draw itself.
   //
   // It was CPK black, and black needed a pile of machinery no other element
@@ -39,13 +43,13 @@ const ELEMENTS = {
   // function stays, dormant, because it is the general answer for any element
   // darker than the background and the next one may want it; its dev slider
   // does not, because a control that moves nothing is worse than no control.
-  C:  { label: 'C',  rgb: '255,238,0', rScale: 1.42, layer: 1 },   // #ffee00
+  C:  { label: 'C',  rgb: '255,238,0', light: '150,112,0', rScale: 1.42, layer: 1 },   // #ffee00
   // NITROGEN IS LIGHT BLUE, and it is the centre of an ammonia the way carbon
   // is the centre of a methane, so it takes the same `layer`: three hydrogens
   // overlap it and the sort is what keeps it reading as a nitrogen in front of
   // them rather than a blend. Deliberately bluer and paler than helium's cyan,
   // which is the only other cool colour in the table.
-  N:  { label: 'N',  rgb: '125,180,255', rScale: 1.29, layer: 1 },   // 1.55 A vdW
+  N:  { label: 'N',  rgb: '125,180,255', light: '30,90,200', rScale: 1.29, layer: 1 },   // 1.55 A vdW
 };
 
 const DEFAULT_ELEMENT = 'H';

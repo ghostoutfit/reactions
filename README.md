@@ -31,8 +31,8 @@ values being tuned by eye. Console diagnostics are on `window`: `runBarAudit()`,
 
 | You want to change… | Look in |
 |---|---|
-| The shared neon look (colours, Lexend, tabs, buttons, toggles, sliders, control boxes, theme dots) | `css/neon-ui.css` |
-| This sim's layout (toolbar, energy bar, menus, screenshot mode) | `css/app.css` |
+| The shared neon look (colours, Lexend, tabs, buttons, toggles, sliders, control boxes, the light/dark toggle) | `css/neon-ui.css` |
+| This sim's layout (toolbar, energy bar, menus) and its light mode | `css/app.css` |
 | The scrub bar (a reusable component) | `js/ui/scrub-bar.js` + `css/scrub-bar.css` |
 | How energy in fields glows, for each tab side by side; the energy colours | `js/config/field-style.js` (drawing: `js/render/fields.js`) |
 | The reaction types: equation, amounts, activation, per-reaction graph offsets | `js/config/reactions.js` |

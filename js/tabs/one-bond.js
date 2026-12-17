@@ -562,7 +562,10 @@ function drawShellBands(c, x, y, el, vr, outerHex, nucR) {
     const hwBase = vr * 0.13;
     const hw = isOuter ? hwBase * 3 : hwBase;
     const rgb = _rgbOf(isOuter ? outerHex : INNER_E_COLOUR);
-    const cc = t => 'rgba(' + rgb + ',' + (t * 0.30).toFixed(3) + ')';
+    // Stronger in light mode: a band at 0.30 reads on black and all but
+    // vanishes on white. 0.6 made hydrogen's wide outer band a grey smudge.
+    const peak = isLightMode() ? 0.45 : 0.30;
+    const cc = t => 'rgba(' + rgb + ',' + (t * peak).toFixed(3) + ')';
     const g = c.createRadialGradient(x, y, Math.max(0, r - hw), x, y, r + hw);
     g.addColorStop(0.00, cc(0));    g.addColorStop(0.25, cc(0.08));
     g.addColorStop(0.38, cc(0.65)); g.addColorStop(0.50, cc(1.00));
@@ -654,7 +657,7 @@ function drawBondTab() {
   for (const at of [A, B]) {
     const r = valenceRadius(at.el) * z;
     drawNucleons(ctx, at.x, at.y, at.el, bondTab.wobble);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillStyle = ink(0.75);
     ctx.font = '600 ' + Math.round(13 * Math.min(2, z)) + 'px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(at.el, at.x, at.y + r + 20);
@@ -681,7 +684,7 @@ function drawBondTab() {
     const at = [A, B][dot.side];
     const s = bondShellSpot(dot, at, z, free);
     const mix = (u, v) => u + (v - u) * free;
-    const c1 = _rgbOf(ELEMENTS[at.el].rgb).split(',').map(Number);
+    const c1 = _rgbOf(elemRgb(at.el)).split(',').map(Number);
     const c2 = _rgbOf(elemEInk(at.el)).split(',').map(Number);
     const rgb = c1.map((v, n) => Math.round(mix(v, c2[n]))).join(',');
     drawElectronDot(ctx, mix(dot.x, s.x), mix(dot.y, s.y), rgb, false,
@@ -692,7 +695,7 @@ function drawBondTab() {
   // radius, not at a fixed 26 px, so the affordance is the truth: the ring is
   // exactly the area that answers to a pointer.
   if (!bondTab.dragging) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.strokeStyle = ink(0.16);
     ctx.lineWidth = 1.5;
     for (const at of [A, B]) {
       ctx.beginPath();
@@ -719,12 +722,19 @@ function drawBondSquishCore(A, B, z, squish) {
   const R = base * (0.5 + 0.9 * (1 + bondSquishSize / 3) * squish);
   const k = Math.min(1, squish * bondSquishGlow / 3);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-  g.addColorStop(0,    'rgba(255,255,255,' + (0.95 * k).toFixed(3) + ')');
-  g.addColorStop(0.18, 'rgba(255,225,250,' + (0.75 * k).toFixed(3) + ')');
-  g.addColorStop(0.45, 'rgba(255,90,210,'  + (0.40 * k).toFixed(3) + ')');
-  g.addColorStop(1,    'rgba(255,40,180,0)');
+  if (isLightMode()) {
+    // Added light is invisible on white: paint the same magenta instead.
+    g.addColorStop(0,    'rgba(200,20,140,' + (0.55 * k).toFixed(3) + ')');
+    g.addColorStop(0.45, 'rgba(200,20,140,' + (0.25 * k).toFixed(3) + ')');
+    g.addColorStop(1,    'rgba(200,20,140,0)');
+  } else {
+    ctx.globalCompositeOperation = 'lighter';
+    g.addColorStop(0,    'rgba(255,255,255,' + (0.95 * k).toFixed(3) + ')');
+    g.addColorStop(0.18, 'rgba(255,225,250,' + (0.75 * k).toFixed(3) + ')');
+    g.addColorStop(0.45, 'rgba(255,90,210,'  + (0.40 * k).toFixed(3) + ')');
+    g.addColorStop(1,    'rgba(255,40,180,0)');
+  }
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
@@ -916,10 +926,10 @@ function applyTab(tab) {
   } else {
     canvas.style.cursor = '';
   }
-  // Hidden bars give the Reactions tab a wider box than the others, so then a
-  // switch moves the right wall and the molecules go with it. Otherwise the box
-  // is the same on every tab and only needs re-measuring.
-  if (barsShown) syncWorldBox(); else restretchWorld();
+  // The Reactions box runs the full width (its bars lie over it) and the other
+  // tabs stop short of the bars, so a switch can move the right wall; the
+  // molecules go with it. An unchanged box is left alone (see restretchWorld).
+  restretchWorld();
   syncSnapPanel();
   syncReplayBtn();
   drawBarChart();

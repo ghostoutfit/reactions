@@ -107,10 +107,12 @@ function drawBarChart() {
   const W = BAR_PANEL_W, H = barChartCanvas.height;
   if (H < 2) return;
   c.clearRect(0, 0, W, H);
-  const LIGHT = document.body.classList.contains('screenshot-mode');
+  const LIGHT = document.body.classList.contains('light-mode');
 
   c.save();
-  c.fillStyle = LIGHT ? 'rgba(255,255,255,0.96)' : panelBg();
+  // See-through on the Reactions tab, where it lies over the world.
+  c.fillStyle = LIGHT ? (reactionsOn() ? 'rgba(255,255,255,0.88)' : '#fff')
+                      : panelBg(reactionsOn() ? 0.6 : 0.88);
   c.fillRect(0, 0, W, H);
 
   // Left border glow
@@ -124,8 +126,10 @@ function drawBarChart() {
 
   const spec = barChartSpec();
   const bars = spec.bars, noData = spec.noData;
-  if (LIGHT) bars.forEach((b, i) => {
-    b.color = i === 0 && bars.length > 1 ? '#222' : '#666';
+  // LIGHT MODE KEEPS THE COLOUR CODE, darkened to read on white: motion red,
+  // fields purple (the dashed one), the same pair the line graph and its key use.
+  if (LIGHT) bars.forEach(b => {
+    b.color = b.dashed ? LIGHT_FIELDS_COLOR : LIGHT_MOTION_COLOR;
     b.glow = 'rgba(0,0,0,0)';
   });
 
@@ -251,9 +255,7 @@ function syncBarPanel() {
   // of the toggle's row, not at the top of the energy bar: that row is the same
   // height whether the graph is shown or not, so the bars keep their place and
   // the graph grows in beside them, into the empty column above the toggle.
-  const btns = document.getElementById('energyBarButtons');
-  const sbH  = sbEl.style.display === 'none' || !sbEl.classList.contains('visible') ? 0
-             : btns.offsetHeight + (sbEl.offsetHeight - sbEl.clientHeight);
+  const sbH  = energyBarBaseH();
   panel.style.top    = tbH + 'px';
   panel.style.bottom = sbH + 'px';
   panel.style.width  = BAR_PANEL_W + 'px';

@@ -6,7 +6,9 @@ test('Reactions bar audit: numbers unchanged, energy conserved', async ({ sim })
   const rows = await sim.page.evaluate(() => {
     __reseed();
     const table = console.table; console.table = () => {};
-    const r = runBarAudit(60);
+    // 90 s: the Reactions world runs full width now (its graphs lie over it),
+    // and the seeded hydrazine run at HIGH needs longer than 60 s to finish.
+    const r = runBarAudit(90);
     console.table = table;
     return r;
   });
@@ -24,7 +26,7 @@ test('Sandbox: every species stores positive energy in fields', async ({ sim }) 
   for (const r of rows) expect(r.kJ, r.key).toBeGreaterThan(0);
   expect(rows).toEqual([
     { key: 'H2', kJ: 764 }, { key: 'O2', kJ: 705 }, { key: 'CH4', kJ: 1348 },
-    { key: 'CO2', kJ: 202 }, { key: 'N2H4', kJ: 1873 }, { key: 'NH3', kJ: 1227 },
+    { key: 'N2H4', kJ: 1873 },
   ].sort((a, b) => rows.findIndex(r => r.key === a.key) - rows.findIndex(r => r.key === b.key)));
 });
 

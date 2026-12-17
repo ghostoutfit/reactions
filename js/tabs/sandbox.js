@@ -358,6 +358,18 @@ function sbBondOrderMap() {
 }
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+// How wide an atom's neighbours fan, read off the electrons it has left over
+// once its bonds are paid for — see the note inside sbSnapMolecule.
+function sbSpread(A, c, nbs, ord) {
+  const shared = nbs.reduce((s, i) => s + (ord.get(c + ',' + i) || 1), 0);
+  const lone = Math.max(0, (VALENCE[A[c].el] || 0) - shared);
+  const n = nbs.length, even = Math.PI * 2 * (n - 1) / n;
+  return n === 2 ? (lone > 0 ? H2O_ANGLE : Math.PI)
+       : n === 3 ? (lone > 0 ? 2 * NH3_ANGLE : even)
+       : n > 3   ? even
+       : 0;
+}
+
 function sbSnapMolecule(mol) {
   const A = sandbox.atoms, idx = mol.idx;
   if (idx.length < 2) return;
@@ -403,13 +415,7 @@ function sbSnapMolecule(mol) {
     // no reason to leave a gap and shares the circle evenly, which is what a
     // methane's four bonds do one case further down. One rule, read off the
     // leftover electrons, three molecules' worth of answers.
-    const sharedAtC = order.reduce((s, i) => s + (ord.get(c + ',' + i) || 1), 0);
-    const loneAtC   = Math.max(0, (VALENCE[A[c].el] || 0) - sharedAtC);
-    const even      = Math.PI * 2 * (order.length - 1) / order.length;
-    const spread = order.length === 2 ? (loneAtC > 0 ? H2O_ANGLE : Math.PI)
-                 : order.length === 3 ? (loneAtC > 0 ? 2 * NH3_ANGLE : even)
-                 : order.length > 3   ? even
-                 : 0;
+    const spread = sbSpread(A, c, order, ord);
     offs = new Map(order.map((i, k) =>
       [i, order.length === 1 ? 0 : (k / (order.length - 1) - 0.5) * spread]));
   }
@@ -427,22 +433,42 @@ function sbSnapMolecule(mol) {
   // tab lets you drag any atoms together, so a molecule that does reach it is
   // one drag away and would otherwise leave those outer atoms wherever they lay.
   //
-  // Each is placed off its neighbour's direction back to the centre and turned
-  // to the OUTSIDE — the side that neighbour already sits on — so branches open
-  // away from one another instead of folding into the middle of the molecule,
-  // which is what a bend toward the centre would do.
+  // BY THE SAME RULE AS THE CENTRE. The branch atom's neighbours — the centre
+  // plus its own — fan exactly as they would if it were the centre, with the
+  // bond back to the centre held where it is. So hydrazine's second nitrogen
+  // gets the same ammonia fan as its first, and the molecule keeps the shape it
+  // was placed with. It used to fan its own neighbours just 0.6 rad apart on
+  // one side, which bunched hydrazine's far hydrogens together on every snap —
+  // and a plain click on the molecule snaps it.
+  //
+  // A single outer neighbour is turned to the OUTSIDE — the side the branch
+  // already sits on — so branches open away from one another instead of
+  // folding into the middle of the molecule.
   for (const i of order) {
     const sub = mol.adj[i].filter(j => j !== c);
     if (!sub.length) continue;
     const toC = Math.atan2(A[c].y - A[i].y, A[c].x - A[i].x);
-    const rel = wrapAngle(angOf(i) - base);
-    const s = rel < 0 ? -1 : 1;
-    sub.forEach((j, k) => {
-      const bend = H2O_ANGLE;
-      const fan = sub.length > 1 ? (k - (sub.length - 1) / 2) * 0.6 : 0;
+    const n = sub.length + 1;
+    const spread = sbSpread(A, i, [c, ...sub], ord);
+    const slot = k => (n === 1 ? 0 : (k / (n - 1) - 0.5) * spread);
+    let angles;
+    if (n === 2) {
+      const s = wrapAngle(angOf(i) - base) < 0 ? -1 : 1;
+      angles = [toC + s * spread];
+    } else {
+      // The centre takes the middle slot (the first, if there is no middle);
+      // the rest keep the sides they are already on.
+      const cSlot = n % 2 ? (n - 1) / 2 : 0;
+      angles = [];
+      for (let k = 0; k < n; k++) if (k !== cSlot) angles.push(toC + slot(k) - slot(cSlot));
+    }
+    const angAt = j => Math.atan2(A[j].y - A[i].y, A[j].x - A[i].x);
+    const subs = sub.slice().sort((p, q) => wrapAngle(angAt(p) - toC) - wrapAngle(angAt(q) - toC));
+    angles.sort((p, q) => wrapAngle(p - toC) - wrapAngle(q - toC));
+    subs.forEach((j, k) => {
       const r = bondLenFor(A[i].el, A[j].el, ord.get(i + ',' + j) || 1);
-      A[j].x = A[i].x + Math.cos(toC + s * bend + fan) * r;
-      A[j].y = A[i].y + Math.sin(toC + s * bend + fan) * r;
+      A[j].x = A[i].x + Math.cos(angles[k]) * r;
+      A[j].y = A[i].y + Math.sin(angles[k]) * r;
     });
   }
   // Anything further out still than that is left where it is rather than
@@ -596,7 +622,7 @@ function drawSandbox() {
   // handle; a ring says the single atom is.
   const hb = sandbox.bonds[sandbox.hoverBond];
   if (sandbox.hoverBond >= 0 && hb && A[hb.i] && A[hb.k]) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.strokeStyle = ink(0.3);
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     const a1 = A[hb.i], a2 = A[hb.k];
@@ -608,14 +634,14 @@ function drawSandbox() {
   }
   if (sandbox.hover >= 0 && A[sandbox.hover]) {
     const p = A[sandbox.hover];
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = ink(0.22);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(p.x, p.y, valenceRadius(p.el) * 0.55, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillStyle = ink(0.7);
   ctx.font = '600 13px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   // The label goes below its atom, unless the rest of the molecule is below it —
@@ -880,15 +906,12 @@ function sbDiatomic(a, b) {
   return [{ el: a, lx: -r0 / 2, ly: 0 }, { el: b, lx: r0 / 2, ly: 0 }];
 }
 
-// The two carbon molecules, both taken straight from MOLECULE_SHAPES so the
-// Sandbox and the world cannot draw the same molecule differently. The geometry
+// Methane, taken straight from MOLECULE_SHAPES so the Sandbox and the world
+// cannot draw the same molecule differently. The geometry
 // used to live here and be read by the world; it now lives in the shape table
 // and is read by this tab, which is the better direction — a molecule's shape
 // belongs with the other molecules' shapes, and a tab just asks for one.
 function sbMethane()       { return MOLECULE_SHAPES.CHHHH.geometry(); }
-function sbCarbonDioxide() { return MOLECULE_SHAPES.OCO.geometry(); }
-
-function sbAmmonia() { return MOLECULE_SHAPES.NHHH.geometry(); }
 
 // HYDRAZINE, and the molecule this tab can now actually build. Its N–N is the
 // one bond in the sim whose order is decided by what else is attached, so
@@ -898,23 +921,13 @@ function sbAmmonia() { return MOLECULE_SHAPES.NHHH.geometry(); }
 // the triple by themselves — which is the reaction, done by hand.
 function sbHydrazine() { return MOLECULE_SHAPES.NNHHHH.geometry(); }
 
-// METHANE HAS NO OXYGEN, so with it as the only carbon source there would be no
-// way to build a C–O on this tab at all. CO2 is the other half of combustion
-// and it puts both carbon-oxygen bonds back within reach, which is why the list
-// holds the reactants and the products, one button each.
-//
-// AMMONIA IS THE ONLY WAY NITROGEN GETS IN HERE, and it is the one molecule in
-// the sim whose lone pair decides its shape, so this tab — where you can pull
-// it apart and put it back — is exactly where it belongs. There is no N2
-// button and it needs none: take the hydrogens off two ammonias and the two
-// nitrogens left over bond into one, triple and all, by the same rule every
-// other molecule here is built by.
+// ONLY THE REACTANTS: H2, O2, CH4 and N2H4, one button each, the molecules the
+// Reactions tab starts from. Products (water, CO2, N2 and the H2 hydrazine gives) are what you build
+// from them here, by pulling atoms off and putting them back.
 const SB_ADDABLE = [
   ['sbAddH2',  'H2',  () => sbDiatomic('H', 'H')],
   ['sbAddO2',  'O2',  () => sbDiatomic('O', 'O')],
   ['sbAddCH4', 'CH4', sbMethane],
-  ['sbAddCO2', 'CO2', sbCarbonDioxide],
-  ['sbAddNH3', 'NH3', sbAmmonia],
   ['sbAddN2H4', 'N2H4', sbHydrazine],
 ];
 function sbShapeOf(key) {
@@ -1046,7 +1059,7 @@ function sbDrawSelection(c) {
   c.save();
   c.setLineDash([5, 4]);
   c.lineWidth = 1.5;
-  c.strokeStyle = 'rgba(255,255,255,0.72)';
+  c.strokeStyle = ink(0.72);
   if (idx.length === 1) {
     // One atom: a ring reads as "this atom", where a box would read as "this
     // little molecule".

@@ -131,7 +131,9 @@ function drawFollowHighlight() {
   if (!t || followGlow <= 0) return;
 
   const vr = valenceRadius(t.el);
-  const e  = ELEMENTS[t.el] || ELEMENTS.H;
+  const e  = { rgb: elemRgb(t.el) };
+  // Light ADDED is invisible on a white scene, so light mode paints it instead.
+  const blend = isLightMode() ? 'source-over' : 'lighter';
   const pulse = 0.72 + 0.28 * Math.sin(shellWobble * 2.1);
   const g1 = followGlow * pulse;
 
@@ -139,7 +141,7 @@ function drawFollowHighlight() {
   // thing giving off the light rather than as a disc with a sticker on it.
   const R = vr * (1.9 + 1.3 * followGlow);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';   // light added, never matter hidden
+  ctx.globalCompositeOperation = blend;   // light added, never matter hidden
   const g = ctx.createRadialGradient(t.x, t.y, vr * 0.3, t.x, t.y, R);
   g.addColorStop(0,    'rgba(' + e.rgb + ',' + (0.95 * g1).toFixed(3) + ')');
   g.addColorStop(0.35, 'rgba(' + e.rgb + ',' + (0.45 * g1).toFixed(3) + ')');
@@ -163,9 +165,10 @@ function drawFollowHighlight() {
   // thing being pointed at. Still additive, so every shell, dot and nucleon
   // drawn above is still there underneath it, just hotter.
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = blend;
   const c = ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, vr * 1.05);
-  c.addColorStop(0,    'rgba(255,255,255,' + (0.42 * g1).toFixed(3) + ')');
+  c.addColorStop(0,    isLightMode() ? 'rgba(' + e.rgb + ',' + (0.30 * g1).toFixed(3) + ')'
+                                     : 'rgba(255,255,255,' + (0.42 * g1).toFixed(3) + ')');
   c.addColorStop(0.5,  'rgba(' + e.rgb + ',' + (0.38 * g1).toFixed(3) + ')');
   c.addColorStop(1,    'rgba(' + e.rgb + ',0)');
   ctx.fillStyle = c;

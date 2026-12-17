@@ -14,7 +14,15 @@ let followOn    = true;    // the dev toggle — ships ON
 let followUid   = 0;       // which atom, by its own uid; 0 = none picked
 let followGlow  = 1.3;     // how brightly the followed atom is lit
 
-function reactionsOn() { return !bondTab.on && !sandbox.on; }
+// Safe before the tab scripts have loaded: a resize, the toolbar's resize
+// observer or the fonts arriving can call into layout (sceneW, barsVisible)
+// before one-bond.js and sandbox.js have run, and reading `bondTab` then threw
+// "bondTab is not defined" — intermittently, by timing. No tabs yet means the
+// start-up tab, One Bond, which is not Reactions.
+function reactionsOn() {
+  if (typeof bondTab === 'undefined' || typeof sandbox === 'undefined') return false;
+  return !bondTab.on && !sandbox.on;
+}
 
 // The atom, wherever it has ended up. Every body in the world is searched, not
 // a remembered one, because the body it was in a second ago may not exist: this

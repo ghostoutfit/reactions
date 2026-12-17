@@ -21,12 +21,14 @@ const barCtx         = barChartCanvas.getContext('2d');
 // (the background, the field buffer) still uses canvas.width: the panel is
 // painted over it.
 //
-// The bars can be hidden on the Reactions tab (HIDE BAR GRAPH, beside the line
-// graph's button), and the scene then takes the strip back. The other tabs have
-// no such button, so they always show them.
-let barsShown = true;
+// ON THE REACTIONS TAB THE GRAPHS SIT IN FRONT OF THE WORLD instead. The bars
+// can be shown or hidden there (beside the line graph's button), and showing
+// them must not shrink the world: the box keeps the full width and the bar
+// panel lies over its right-hand strip, see-through. The other tabs have no
+// such button and keep the bars beside the scene.
+let barsShown = false;      // off by default, like the line graph
 function barsVisible() { return barsShown || !reactionsOn(); }
-function sceneW() { return Math.max(200, canvas.width - (barsVisible() ? BAR_PANEL_W : 0)); }
+function sceneW() { return Math.max(200, canvas.width - (reactionsOn() ? 0 : BAR_PANEL_W)); }
 
 // ─── The camera, on the Reactions tab only ───────────────────────────────────
 // ZOOMING OUT IS A CAMERA MOVE, NOT A SMALLER ATOM.
@@ -181,6 +183,10 @@ resize();
 function restretchWorld() {
   const { oldW, oldH } = syncWorldBox();
   if (oldW <= 0 || oldH <= 0) return;
+  // Unchanged within half a pixel: leave every molecule exactly where it is.
+  // Rescaling by a ratio of 1 still rounds, and still clamps anything a hair
+  // past a wall, which nudges a run for no reason.
+  if (Math.abs(world.w - oldW) < 0.5 && Math.abs(world.h - oldH) < 0.5) return;
   for (const b of world.bodies) {
     b.x = Math.min(world.w - b.radius, Math.max(b.radius, b.x * world.w / oldW));
     b.y = Math.min(world.h - b.radius, Math.max(b.radius, b.y * world.h / oldH));

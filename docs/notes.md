@@ -6416,6 +6416,105 @@ line F after 0.10 -> 0.32.
 Seeded, all four end as 4 N2 + 8 H2: 75% at 14-23 s at MED and 7-15 s at
 HIGH; all of them at 34-71 s and 13-44 s.
 
+**Activation energy, labelled on the fields curve too.** A double-headed arrow
+from the reactants' fields level (dotted guide) up to the peak, at the peak's
+x, labelled ACTIVATION ENERGY in the fields colour, inside the hump where the
+motion line is down in its dip. It is the same number as the red bar: the
+peak is the reactants plus `drawnBarrierKJ() x gain` (the bar's `needKJ`) and
+the drawn offsets match at p = 0 and 0.5. Checked: arrow and bar are the same
+share of the band for every reaction (hydrogen 0.4546, methane 0.5491,
+hydrazine 0.3371). Hidden when the climb is under 14 px.
+
+**Sandbox offers only the reactants**: H2, O2, CH4, N2H4. The CO2 and NH3
+buttons and their shape builders are gone; products are built here by hand.
+The Sandbox energy test lists the four. **Its Clear button is bigger and lit**:
+14 px text, 10x22 padding, neon in the box's own pink (`--accent1`), the same
+pattern as the Reactions tab's Reset.
+
+**Sandbox: clicking hydrazine no longer bunches its far hydrogens.** A press on
+a molecule's middle grabs it, so even a click without movement ends in
+`sbSnapAll`. The snap placed the centre's neighbours by the electron rule but
+fanned a branch atom's own neighbours just 0.6 rad apart on one side, so
+hydrazine's second nitrogen got its two H's side by side. The branch now uses
+the same rule as the centre (`sbSpread`), with the bond back to the centre in
+the middle slot. Measured: after a click every atom is where it was placed;
+after a drag the shape is the placed shape, moved.
+
+**Graphs in front of the world, not beside it.** On the Reactions tab, showing
+the line graph or the bars no longer shrinks the world: the box runs the full
+width and stops on the energy bar's bottom row (`energyBarBaseH`, the same
+height with or without the graph), and both graphs lie over it, see-through
+(bar panel 0.6 opaque on Reactions; energy bar blur 18 px -> 3 px). Measured:
+the box is 1750 x 791 with the graphs off, on, or either one alone. The other
+tabs keep their bars beside the scene, so a tab switch can move the right
+wall; `restretchWorld` now leaves the molecules alone when the box is the same
+size within half a pixel. Hiding the graphs by default had made the box wider
+and taller and slowed every reaction (methane 75% at 10-29 s against 7-16 s);
+with the box fixed, that is gone. The bar audit now runs 90 s: the seeded
+hydrazine run at HIGH needs longer than 60 s in the full-width box, and at 90 s
+every row is unchanged.
+
+**One dark palette and a light mode.** Synthwave stays; Industrial, Neon Blue
+and the light mode's background-colour picker (a screenshot tool) are gone.
+The light button is a real toggle now (it used to hide itself once pressed).
+`screenshot-mode` is renamed `light-mode`.
+
+**Light mode, for accessibility.** Higher contrast and calmer colour:
+- every tab's scene is white (`sceneBg()` decides, so all three renderers
+  follow; One Bond and Sandbox used to stay dark under a grey toolbar);
+- each element has a `light` colour, at least 3:1 on white (H, C and N's
+  dark-mode colours vanish on it), read through `elemRgb`;
+- text and lines drawn on the scene use `ink()`: white in dark mode,
+  near-black in light; shell bands peak at 0.45 instead of 0.30;
+- additive ('lighter') glows are painted normally, since added light is
+  invisible on white;
+- the toolbar and panels are white with thin grey borders; a selected tab,
+  temperature or view, and GO, are solid dark with white text; PAUSE is solid
+  dark red;
+- the colour code survives: motion dark red, fields dark purple, on the lines,
+  the bars and the key (`LIGHT_MOTION_COLOR`, `LIGHT_FIELDS_COLOR`).
+
+**An intermittent start-up error, found and fixed.** `reactionsOn()` read
+`bondTab`, which one-bond.js defines; a resize or font callback that ran
+before that script threw "bondTab is not defined". It only appeared once the
+bars defaulted off, because `barsVisible()` stopped short-circuiting. It is
+the reason logic tests (toolbar height, One Bond energies) failed now and then
+inside the full suite. The tests also preload every Lexend weight before
+starting. A rarer screenshot flake (a few pixels of text glow) remains.
+
+## Free-atom counts between the species counters
+
+The particle counters were two equal columns, reactants left and products
+right. They are now three: the side columns size to their chips (padding 4px,
+was 5px) and keep to the edges, and the middle column counts free single
+atoms, one chip per element of the reaction: H and O for water, H and N for
+hydrazine, and C, H and O for combustion. The elements are ordered C, then H,
+then alphabetical. Measured on the seeded H2 + O2 run at HIGH, the first
+frame with free atoms reads x8 H, x2 O. Other intermediates (OH, CO, NH2, ...)
+are still not counted.
+
+The middle column is absolutely placed inside its slot, so only the side
+columns set the row height. Its chips divide that height between them. With
+three chips (combustion) the text is 13px instead of 16px. When the three
+chips sat in normal flow, combustion's toolbar was 2px taller (188.4 vs
+186.4).
+
+While measuring this: the light-mode toolbar was 1px taller than the dark one
+(187.4 vs 186.4) because of its `border-bottom`. That rule is now an inset
+box-shadow, and the toolbar measures 186.4px in every reaction, in both modes.
+
+## Scrub playback follows the turtle/rabbit slider; bigger axis title
+
+The scrub bar's play button advanced `story.idx` by `rawDt * STORY_HZ`, which
+is real time, so the speed slider did nothing to it. It now advances by `dt`,
+the slider-scaled step the live world uses. The frames are sampled per sim
+second, so playback at a given setting looks the same as the run did live.
+Measured over one real second: 3, 25.5 and 61.5 frames at slider 0.1, 0.85
+and 2.05, which is slider x 30.
+
+The axis title under the line graph (REACTION PROGRESS, or the followed atom's
+name) went from 8px to 12px (150%). It still sits clear of the scrub row.
+
 ## Deployment
 
 `origin` is **`github.com/ghostoutfit/reactions`**. (The fission remote was

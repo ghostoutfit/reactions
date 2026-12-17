@@ -9,15 +9,15 @@ function drawGraphFrame(title) {
   const PADX = 12, TOP = 6, AXIS = H - 34, gH = AXIS - TOP;
   graphCtx.clearRect(0, 0, W, H);
 
-  const LIGHT = document.body.classList.contains('screenshot-mode');
+  const LIGHT = document.body.classList.contains('light-mode');
   const gridCol = LIGHT ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.06)';
   const axisCol = LIGHT ? 'rgba(0,0,0,0.55)' : 'rgba(0,200,255,0.35)';
   const textCol = LIGHT ? 'rgba(0,0,0,0.70)' : 'rgba(150,220,255,0.65)';
   const dimCol  = LIGHT ? 'rgba(0,0,0,0.42)' : 'rgba(150,220,255,0.38)';
-  const motionCol   = LIGHT ? '#000'             : GRAPH_MOTION_COLOR;
+  const motionCol   = LIGHT ? LIGHT_MOTION_COLOR : GRAPH_MOTION_COLOR;
   // The field series takes the hot end of the lobe ramp, so the line and the
   // thing it measures are the same colour on screen.
-  const fieldsCol   = LIGHT ? '#8a3fa8'          : GRAPH_FIELDS_COLOR;
+  const fieldsCol   = LIGHT ? LIGHT_FIELDS_COLOR : GRAPH_FIELDS_COLOR;
   const motionGlow  = LIGHT ? 'rgba(0,0,0,0)'    : GRAPH_MOTION_GLOW;
 
   const LEAD = GRAPH_SHELF;          // see config/graph-tuning.js
@@ -68,7 +68,7 @@ function drawGraphFrame(title) {
   graphCtx.fillText('PRODUCTS', W - PADX, AXIS + 15);
   graphCtx.textAlign = 'center';
   graphCtx.fillStyle = dimCol;
-  graphCtx.font = '700 8px Lexend, sans-serif';
+  graphCtx.font = '700 12px Lexend, sans-serif';
   graphCtx.fillText(title, W / 2, AXIS + 25);
   graphCtx.restore();
 
@@ -352,11 +352,56 @@ function drawEnergyGraph() {
 
   // Fields underneath, so the motion line stays the one that reads first.
   const DOTS = FIELDS_LINE_DASH;
-  stroke(fieldsPts, fieldsCol, fieldsCol, 6, 20, 0.22, DOTS);
-  stroke(fieldsPts, fieldsCol, fieldsCol, 3, 8,  0.9,  DOTS);
-  stroke(motionPts, motionCol, motionGlow, 8, 28, 0.25);
-  stroke(motionPts, motionCol, motionGlow, 3, 10, 0.55);
-  stroke(motionPts, motionCol, motionGlow, 1.5, 0, 1.0);
+  // The wide, faint strokes are the glow; on white they read as a grey halo,
+  // so light mode draws only the line itself.
+  if (!LIGHT) stroke(fieldsPts, fieldsCol, fieldsCol, 6, 20, 0.22, DOTS);
+  stroke(fieldsPts, fieldsCol, fieldsCol, 3, 8,  LIGHT ? 1 : 0.9,  DOTS);
+
+  // THE ACTIVATION ENERGY ON THE FIELDS CURVE: the climb from the reactants'
+  // fields up to the peak, as a textbook draws it. The same number as the red
+  // bar above, read a different way: the peak is the reactants plus
+  // `drawnBarrierKJ() x gain` (= needKJ), and the drawn offsets are the same at
+  // p = 0 and p = 0.5, so this arrow and the bar's height above the floor are
+  // one length on the one scale.
+  {
+    const x = fieldsPts[2].x, y0 = fieldsPts[1].y, y1 = fieldsPts[2].y;
+    if (y0 - y1 > 14) {
+      graphCtx.save();
+      clipToBand();
+      graphCtx.strokeStyle = fieldsCol;
+      graphCtx.fillStyle = fieldsCol;
+      // the reactants' level, carried along to under the peak
+      graphCtx.globalAlpha = 0.45;
+      graphCtx.lineWidth = 1;
+      graphCtx.setLineDash([2, 3]);
+      graphCtx.beginPath(); graphCtx.moveTo(fieldsPts[1].x, y0); graphCtx.lineTo(x, y0); graphCtx.stroke();
+      graphCtx.setLineDash([]);
+      // the climb, headed at both ends
+      graphCtx.globalAlpha = 0.85;
+      graphCtx.lineWidth = 1.5;
+      const head = 4;
+      graphCtx.beginPath(); graphCtx.moveTo(x, y0 - head); graphCtx.lineTo(x, y1 + head); graphCtx.stroke();
+      for (const [y, dir] of [[y1, 1], [y0, -1]]) {
+        graphCtx.beginPath();
+        graphCtx.moveTo(x, y);
+        graphCtx.lineTo(x - 3, y + dir * head);
+        graphCtx.lineTo(x + 3, y + dir * head);
+        graphCtx.closePath(); graphCtx.fill();
+      }
+      // Inside the hump, left of the arrow: the motion line is down in its
+      // dip there, so the space is clear.
+      graphCtx.font = '700 7px Lexend, sans-serif';
+      graphCtx.textAlign = 'right';
+      graphCtx.textBaseline = 'middle';
+      graphCtx.fillText('ACTIVATION ENERGY', x - 6, y0 - (y0 - y1) * 0.35);
+      graphCtx.restore();
+    }
+  }
+  if (!LIGHT) {
+    stroke(motionPts, motionCol, motionGlow, 8, 28, 0.25);
+    stroke(motionPts, motionCol, motionGlow, 3, 10, 0.55);
+  }
+  stroke(motionPts, motionCol, motionGlow, LIGHT ? 2.5 : 1.5, 0, 1.0);
 
   // WHERE THE REACTION IS NOW: a dashed line down the panel, with a marker on
   // each curve. The curve no longer grows, so this is the only thing on the

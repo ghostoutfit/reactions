@@ -42,6 +42,13 @@ const test = base.test.extend({
     await page.goto(PAGE_URL);
     await page.addStyleTag({ content:
       '*, *::before, *::after { transition: none !important; animation: none !important; }' });
+    // EVERY WEIGHT OF LEXEND, LOADED UP FRONT. `fonts.ready` only waits for
+    // fonts already being fetched, and the canvases ask for weights (700 at
+    // 7 px, say) the page has not used yet, so those arrived mid-test, from the
+    // network, at a time that varied with load. Text then rendered one way or
+    // the other, and a screenshot or a measured layout differed between runs.
+    await page.evaluate(() => Promise.all(['300', '400', '500', '600', '700']
+      .map(w => document.fonts.load(w + ' 16px Lexend'))));
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => { __reseed(); __tick(30); });
 

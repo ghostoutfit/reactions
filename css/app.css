@@ -78,6 +78,13 @@
    three rows keeps the boxes at one height whichever tab you are on. */
 #reactionsControls, #bondControls, #sandboxControls { margin-top: 20px; }
 
+/* FLAT BUT READABLE. The shared base (neon-ui.css) draws a resting button at
+   18% white, which reads as switched off. Here a control is flat — no glow,
+   which is kept for data and state — with readable text and a visible border.
+   Disabled keeps the base's greyed look: its rule outranks this one. */
+.btn { color: rgba(255,255,255,0.65); border-color: rgba(255,255,255,0.16); }
+.btn:hover { color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.3); }
+
 /* Sandbox ADD buttons: a picture of the molecule with its formula under it.
    The canvas is drawn at 164x104 and shown at half that, so it is a 2x asset
    on any display. Both buttons get the same box whatever is in it, so neither
@@ -136,23 +143,23 @@
 }
 #goBtn.running:hover { background: rgba(255,40,40,0.3); }
 
-/* Clear — accent2 themed */
+/* Reset — flat: a thin accent border, no glow. Glow is for data and state. */
 #clearBtn {
   border-color: var(--accent2);
-  color: rgba(255,255,255,0.5);
-  background: var(--accent2-dim);
-  box-shadow:
-    inset 0 0 6px var(--accent2-dim),
-    0 0 2px var(--accent2),
-    0 0 8px var(--accent2),
-    0 0 18px var(--accent2-glow),
-    0 0 40px var(--accent2-dim);
-  text-shadow:
-    0 0 4px rgba(255,255,255,0.5),
-    0 0 10px var(--accent2),
-    0 0 22px var(--accent2-glow);
+  color: rgba(255,255,255,0.7);
 }
-#clearBtn:hover { background: var(--accent2-glow); }
+#clearBtn:hover { background: var(--accent2-dim); }
+
+/* Sandbox Clear — bigger and bright, as a solid button in the pink of the box
+   it sits in. Solid rather than glowing: glow is for data and state. */
+#sbClear {
+  font-size: 14px;
+  padding: 10px 22px;
+  border-color: var(--accent1);
+  color: #fff;
+  background: var(--accent1-dim);
+}
+#sbClear:hover { background: var(--accent1-glow); }
 
 /* Go / New — squished symbol buttons.
    #goBtn is sized for its widest label ("\u276e\u276e PAUSE"), not its current one, so
@@ -263,8 +270,9 @@
   display: none;
   flex-direction: row;
   background: var(--ui-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  /* light: the graph lies over the world, which should show through it */
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   border-top: 1px solid var(--ui-border);
   box-shadow: 0 -1px 0 var(--accent1-dim), 0 -4px 20px rgba(0,0,0,0.5);
 }
@@ -360,8 +368,8 @@
   letter-spacing: 0.5px;
   text-transform: uppercase;
   cursor: pointer;
-  background: var(--accent2-dim);
-  color: rgba(255,255,255,0.5);
+  background: transparent;
+  color: rgba(255,255,255,0.7);
   font-family: inherit;
   /* A FIXED WIDTH, not flex: 1. The two labels are the same length — SHOW
      LINE GRAPH and HIDE LINE GRAPH — so one width fits both and the button
@@ -375,20 +383,9 @@
   padding: 6px 4px;
   text-align: center;
   white-space: normal;
-  box-shadow:
-    inset 0 0 6px var(--accent2-dim),
-    0 0 2px var(--accent2), 0 0 8px var(--accent2),
-    0 0 18px var(--accent2-glow), 0 0 40px var(--accent2-dim);
-  text-shadow: 0 0 4px rgba(255,255,255,0.5), 0 0 10px var(--accent2);
   transition: all 0.2s;
 }
-#energyGraphToggle:hover, #barGraphToggle:hover { background: var(--accent2-glow); }
-#energyGraphToggle.active {
-  box-shadow:
-    inset 0 0 8px var(--accent2-dim),
-    0 0 4px var(--accent2), 0 0 14px var(--accent2),
-    0 0 28px var(--accent2-glow), 0 0 55px var(--accent2-dim);
-}
+#energyGraphToggle:hover, #barGraphToggle:hover { background: var(--accent2-dim); }
 #energyGraph {
   display: block;
   width: 100%;
@@ -421,56 +418,94 @@
   box-shadow: 0 0 8px var(--accent1-glow);
 }
 
-body.screenshot-mode #bgColorPicker { display:inline-block; }
-body.screenshot-mode #themeLight { display: none; }
-body.screenshot-mode { background: var(--bg-color, #fff) !important; }
-body.screenshot-mode #toolbar { background: rgba(255,255,255,0.42) !important; box-shadow: none !important; }
-body.screenshot-mode #toolbar,
-body.screenshot-mode #toolbar * {
-  color: #000 !important;
-  text-shadow: none !important;
+/* ══ LIGHT MODE ═══════════════════════════════════════════════════════════════
+   For accessibility: higher contrast and calmer colour than the neon dark theme.
+   White surfaces, near-black text, thin grey borders, no glow anywhere. Colour
+   is kept only where it carries meaning — the elements, energy of motion (red)
+   and energy in fields (purple) — darkened to read on white. A selected control
+   is a solid dark fill with white text, so the current choice is unmistakable.
+   The canvases read the same mode through `isLightMode()`. */
+body.light-mode {
+  background: #fff !important;
+  --lm-ink:    #14162a;   /* text */
+  --lm-dim:    #4a5068;   /* secondary text: still 7:1 on white */
+  --lm-line:   #b9bdcb;   /* borders */
+  --lm-motion: #b4142c;   /* energy of motion, the dark mode's red, darkened */
+  --lm-fields: #6a1fa0;   /* energy in fields, the dark mode's purple, darkened */
 }
-body.screenshot-mode #toolbar button {
-  border-color: #000 !important;
-  box-shadow: none !important;
+body.light-mode *, body.light-mode *::before, body.light-mode *::after { text-shadow: none !important; }
+
+/* Toolbar and its panels: white, thin borders, no tint, no glow */
+/* The bottom rule is an inset shadow, not a border: a border made the toolbar
+   1px taller in light mode and moved the world under it. */
+body.light-mode #toolbar {
+  background: #fff !important; box-shadow: inset 0 -1px 0 var(--lm-line) !important;
 }
-body.screenshot-mode input[type="range"] {
-  box-shadow: none !important;
-  background: rgba(0,0,0,0.15) !important;
+body.light-mode #toolbar, body.light-mode #toolbar * { color: var(--lm-ink) !important; }
+body.light-mode .ctrl-box-pink, body.light-mode .ctrl-box-blue {
+  background: #fff !important; border: 1px solid var(--lm-line) !important; box-shadow: none !important;
 }
-body.screenshot-mode input[type="range"]::-webkit-slider-thumb {
-  background: #000 !important;
-  box-shadow: none !important;
+body.light-mode .ctrl-box-label { color: var(--lm-dim) !important; }
+
+/* Buttons: white with a grey border; hover a light grey */
+body.light-mode button, body.light-mode .btn, body.light-mode .awheel-item, body.light-mode .tab-btn {
+  background: #fff !important; border: 1px solid #7d8296 !important;
+  color: var(--lm-ink) !important; box-shadow: none !important;
 }
-body.screenshot-mode input[type="range"]::-moz-range-thumb {
-  background: #000 !important;
-  box-shadow: none !important;
+body.light-mode button:hover:not(:disabled), body.light-mode .awheel-item:hover { background: #eef0f5 !important; }
+body.light-mode button:disabled { opacity: 0.4 !important; }
+
+/* SELECTED: solid dark fill, white text — the tab, the temperature, the view,
+   and the two primary actions. */
+body.light-mode .tab-btn.active,
+body.light-mode .awheel-item.active,
+body.light-mode #goBtn {
+  background: var(--lm-ink) !important; border-color: var(--lm-ink) !important;
 }
-body.screenshot-mode .slider-icon {
-  filter: brightness(0) !important;
-  opacity: 1 !important;
+/* Scoped to #toolbar so it outranks the toolbar's own dark-text rule above. */
+body.light-mode #toolbar .tab-btn.active, body.light-mode #toolbar .tab-btn.active *,
+body.light-mode #toolbar .awheel-item.active, body.light-mode #toolbar .awheel-item.active *,
+body.light-mode #toolbar #goBtn, body.light-mode #toolbar #goBtn * { color: #fff !important; }
+body.light-mode #goBtn.running { background: var(--lm-motion) !important; border-color: var(--lm-motion) !important; }
+body.light-mode #sbClear { background: #fff !important; border: 2px solid var(--lm-ink) !important; }
+/* The mode toggle shows the mode a press switches TO: dark, here. */
+body.light-mode #toolbar #themeLight { background: var(--lm-ink) !important; border-color: var(--lm-ink) !important; }
+
+/* Form controls */
+body.light-mode input[type="checkbox"] { accent-color: var(--lm-ink); }
+body.light-mode input[type="range"] { box-shadow: none !important; background: #c9ccd8 !important; }
+body.light-mode input[type="range"]::-webkit-slider-thumb { background: var(--lm-ink) !important; box-shadow: none !important; }
+body.light-mode input[type="range"]::-moz-range-thumb { background: var(--lm-ink) !important; box-shadow: none !important; }
+body.light-mode .slider-icon { filter: brightness(0) !important; opacity: 1 !important; }
+body.light-mode #bugReportBtn .slider-icon { filter: none !important; background: #eef0f5 !important; }
+body.light-mode #qualitySelect {
+  background: #fff !important; color: var(--lm-ink) !important; border-color: var(--lm-line) !important;
 }
-body.screenshot-mode #bugReportBtn .slider-icon {
-  filter: drop-shadow(0 0 5px rgba(200,0,0,0.8)) drop-shadow(0 0 14px rgba(180,0,0,0.5)) !important;
-  background: rgba(210,210,210,0.85) !important;
+
+/* The energy bar: see-through over the world, but white enough to read on */
+body.light-mode #energyBar {
+  background: rgba(255,255,255,0.88) !important; backdrop-filter: none !important;
+  border-top: 1px solid var(--lm-line) !important; box-shadow: none !important;
 }
-body.screenshot-mode #qualitySelect {
-  background: rgba(220,220,220,0.5) !important;
-  color: rgba(0,0,0,0.35) !important;
-  border-color: rgba(0,0,0,0.12) !important;
+body.light-mode #energyBar, body.light-mode #energyBar * { color: var(--lm-ink) !important; }
+body.light-mode #energyBarLeft { border-right-color: var(--lm-line) !important; }
+body.light-mode #energyGraph { background: transparent !important; }
+body.light-mode #energyGraphBox { background: transparent !important; border-bottom-color: var(--lm-line) !important; }
+/* The key keeps the colour code the lines use */
+body.light-mode #energyGraphKey .graph-key-motion { color: var(--lm-motion) !important; }
+body.light-mode #energyGraphKey .graph-key-fields { color: var(--lm-fields) !important; }
+body.light-mode .scrub-btn { background: #fff !important; border: 1px solid #7d8296 !important; color: var(--lm-ink) !important; }
+body.light-mode .scrub-row input[type="range"] { background: #c9ccd8 !important; }
+
+/* One Bond's snapshot list and the reaction menu: white cards */
+body.light-mode #bondSnaps, body.light-mode #reactionMenu {
+  background: #fff !important; border: 1px solid var(--lm-line) !important; box-shadow: 0 2px 10px rgba(0,0,0,0.12) !important;
 }
-body.screenshot-mode #energyBar {
-  background: rgba(255,255,255,0.42) !important;
-  border-top-color: rgba(0,0,0,0.15) !important;
-  box-shadow: none !important;
-}
-body.screenshot-mode #energyBar,
-body.screenshot-mode #energyBar * { color: #000 !important; text-shadow: none !important; }
-body.screenshot-mode #energyBar button { border-color: #000 !important; box-shadow: none !important; }
-body.screenshot-mode #energyGraph { background: #fff !important; }
-/* Preserve the educational colour code: energy in fields = blue */
-body.screenshot-mode .field-label-electric { color: #46a5ff !important; }
-body.screenshot-mode img[alt="logo"] { display: none !important; }
+body.light-mode #bondSnaps, body.light-mode #bondSnaps *,
+body.light-mode #reactionMenu, body.light-mode #reactionMenu * { color: var(--lm-ink) !important; }
+
+body.light-mode .field-label-electric { color: var(--lm-fields) !important; }
+body.light-mode img[alt="logo"] { display: none !important; }
 
 /* ── Quality select ──────────────────────────────────────────────────────── */
 #qualitySelect {

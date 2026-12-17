@@ -9,6 +9,7 @@ test.describe('Reactions', () => {
       await sim.tab('reactions');
       await page.evaluate(r => { setReaction(r); }, r);
       if (!(await page.evaluate(() => graphShown))) await page.click('#energyGraphToggle');
+      if (!(await page.evaluate(() => barsShown))) await page.click('#barGraphToggle');
       await page.mouse.move(0, 0);
       await sim.reseed(); await sim.tick(30);
       await expect(page).toHaveScreenshot(`${r}-low.png`);
@@ -40,6 +41,7 @@ test.describe('Reactions', () => {
     await page.evaluate(() => {
       setReaction('hydrazine');
       if (!graphShown) document.getElementById('energyGraphToggle').click();
+      if (!barsShown) document.getElementById('barGraphToggle').click();
       followOn = true; followUid = world.bodies[0].atoms[0].uid;
     });
     await page.mouse.move(0, 0);
@@ -67,7 +69,7 @@ test.describe('Sandbox', () => {
   test('a mixed scene, energy glow off and on', async ({ sim }) => {
     const { page } = sim;
     await sim.tab('sandbox');
-    for (const id of ['sbAddH2', 'sbAddO2', 'sbAddCH4', 'sbAddCO2', 'sbAddN2H4', 'sbAddNH3']) {
+    for (const id of ['sbAddH2', 'sbAddO2', 'sbAddCH4', 'sbAddN2H4']) {
       await page.click('#' + id);
     }
     await page.mouse.move(0, 0);
